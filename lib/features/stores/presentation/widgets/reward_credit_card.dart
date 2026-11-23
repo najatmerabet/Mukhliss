@@ -1,34 +1,37 @@
 /// ============================================================
-/// Reward Card Widget - Presentation Layer
+/// Reward Card Widget - Presentation Layer (Pastel Minimalist Style)
 /// ============================================================
 ///
-/// Carte affichant une récompense avec style moderne.
-/// Extrait de shop_details_bottom_sheet.dart pour respecter SRP.
+/// Carte affichant une récompense avec un style pastel très doux,
+/// inspiré par l'image fournie par l'utilisateur.
 library;
 
 import 'package:flutter/material.dart';
 import 'package:mukhliss/features/rewards/domain/entities/reward_entity.dart';
-import 'package:mukhliss/l10n/app_localizations.dart';
 
-/// Palette de dégradés colorés pour les cartes
-class RewardCardGradients {
-  static const List<List<Color>> gradients = [
-    [Color(0xFF667eea), Color(0xFF764ba2)], // Violet-Purple
-    [Color(0xFFf093fb), Color(0xFFF5576c)], // Rose-Rouge
-    [Color(0xFF4facfe), Color(0xFF00f2fe)], // Bleu clair
-    [Color(0xFF43e97b), Color(0xFF38f9d7)], // Vert-Cyan
-    [Color(0xFFfa709a), Color(0xFFfee140)], // Rose-Jaune
-    [Color(0xFFff9a56), Color(0xFFff6a88)], // Orange-Coral
-    [Color(0xFF30cfd0), Color(0xFF330867)], // Cyan-Violet foncé
-    [Color(0xFFa8edea), Color(0xFFfed6e3)], // Pastel multicolore
-  ];
 
-  static List<Color> getGradient(int index) {
-    return gradients[index % gradients.length];
-  }
+/// Définition des palettes de couleurs pastel
+class PastelPalette {
+  final Color background;
+  final Color primary;
+
+  const PastelPalette(this.background, this.primary);
 }
 
-/// Widget carte de récompense style "credit card"
+const List<PastelPalette> _palettes = [
+  // Violet
+  PastelPalette(Color(0xFFF3E8FF), Color(0xFF6B21A8)),
+  // Rouge/Rose clair
+  PastelPalette(Color(0xFFFFE4E6), Color(0xFFE11D48)),
+  // Bleu clair
+  PastelPalette(Color(0xFFE0F2FE), Color(0xFF0284C7)),
+  // Vert clair
+  PastelPalette(Color(0xFFDCFCE7), Color(0xFF16A34A)),
+  // Orange clair
+  PastelPalette(Color(0xFFFFEDD5), Color(0xFFC2410C)),
+];
+
+/// Widget carte de récompense style "Pastel"
 class RewardCreditCard extends StatelessWidget {
   final RewardEntity reward;
   final int index;
@@ -43,262 +46,133 @@ class RewardCreditCard extends StatelessWidget {
     this.onTap,
   });
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final gradient = RewardCardGradients.getGradient(index);
-
-    return Container(
-      width: 200,
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.only(bottom: 60),
-      child: _buildCard(gradient, l10n),
-    );
+  IconData _getIconForIndex(int idx) {
+    final icons = [
+      Icons.headphones,
+      Icons.local_offer_rounded,
+      Icons.local_shipping_rounded,
+      Icons.card_giftcard_rounded,
+      Icons.star_rounded,
+    ];
+    return icons[idx % icons.length];
   }
 
-  Widget _buildCard(List<Color> gradient, AppLocalizations? l10n) {
+  @override
+  Widget build(BuildContext context) {
+    final isActive = reward.isActive;
+    
+    // Sélectionner la palette en fonction de l'index
+    final palette = _palettes[index % _palettes.length];
+    
+    // En mode sombre, on peut assombrir légèrement le fond ou garder les couleurs
+    // pastel mais avec une opacité si besoin. Pour rester fidèle à l'image, on
+    // utilise les pastels avec ajustement.
+    final bgColor = isDarkMode ? palette.background.withValues(alpha: 0.15) : palette.background;
+    final textColor = isDarkMode ? Colors.white : palette.primary;
+    final descriptionColor = isDarkMode ? Colors.white70 : palette.primary.withValues(alpha: 0.7);
+
     return Container(
+      width: 170, // Largeur carte verticale (comme l'image)
+      margin: const EdgeInsets.only(right: 16, bottom: 8, top: 8),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: gradient,
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDarkMode ? Colors.white10 : Colors.transparent,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: gradient[0].withValues(alpha: 0.4),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-            spreadRadius: -5,
-          ),
-          BoxShadow(
-            color: gradient[1].withValues(alpha: 0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: InkWell(
-          onTap: reward.isActive ? onTap : null,
-          borderRadius: BorderRadius.circular(16),
-          child: Stack(
-            children: [
-              // Cercles décoratifs
-              _buildDecorativeCircle(
-                bottom: -20,
-                left: -20,
-                size: 80,
-                opacity: 0.15,
+          onTap: isActive ? onTap : null,
+          borderRadius: BorderRadius.circular(20),
+          child: Opacity(
+            opacity: isActive ? 1.0 : 0.6,
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Icône dans un cercle blanc
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? Colors.white12 : Colors.white,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      _getIconForIndex(index),
+                      color: palette.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Titre
+                  Text(
+                    reward.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: textColor,
+                      height: 1.2,
+                    ),
+                  ),
+                  
+                  const SizedBox(height: 8),
+                  
+                  // Description
+                  Expanded(
+                    child: Text(
+                      reward.description ?? 'Une récompense offerte pour votre fidélité.',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: descriptionColor,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  
+                  // Pastille des points
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: isDarkMode ? Colors.white12 : Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.auto_awesome, // Icône "sparkles"
+                          color: palette.primary,
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          '${reward.pointsRequired} Points',
+                          style: TextStyle(
+                            color: palette.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              _buildDecorativeCircle(
-                top: -15,
-                right: -15,
-                size: 60,
-                opacity: 0.1,
-              ),
-              _buildDecorativeCircle(
-                top: 40,
-                right: 15,
-                size: 25,
-                opacity: 0.2,
-              ),
-
-              // Badge épuisé
-              if (!reward.isActive) _buildExhaustedBadge(l10n),
-
-              // Contenu principal
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildHeader(),
-                    const SizedBox(height: 12),
-                    _buildRewardName(),
-                    const Spacer(),
-                    _buildFooter(l10n),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildDecorativeCircle({
-    double? top,
-    double? bottom,
-    double? left,
-    double? right,
-    required double size,
-    required double opacity,
-  }) {
-    return Positioned(
-      top: top,
-      bottom: bottom,
-      left: left,
-      right: right,
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: Colors.white.withValues(alpha: opacity),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildExhaustedBadge(AppLocalizations? l10n) {
-    return Positioned(
-      top: 16,
-      right: 16,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.6),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.8),
-            width: 2,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.block, color: Colors.white, size: 14),
-            const SizedBox(width: 4),
-            Text(
-              l10n?.inactifs ?? 'Épuisé',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        // Icône cadeau
-        Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.card_giftcard_rounded,
-            color: Colors.white,
-            size: 24,
-          ),
-        ),
-        // Badge nouveau
-        if (reward.isNew)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Text(
-              'NOUVEAU',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 10,
-                letterSpacing: 1,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _buildRewardName() {
-    return Text(
-      reward.name,
-      maxLines: 2,
-      overflow: TextOverflow.ellipsis,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 16,
-        fontWeight: FontWeight.bold,
-        height: 1.2,
-        shadows: [
-          Shadow(color: Colors.black26, blurRadius: 8, offset: Offset(0, 2)),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFooter(AppLocalizations? l10n) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        // Points requis
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.25),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.stars_rounded,
-                color: Colors.white,
-                size: 14,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Text(
-              '${reward.pointsRequired}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
-
-        // Statut
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors:
-                  reward.isActive
-                      ? [const Color(0xFF11998e), const Color(0xFF38ef7d)]
-                      : [const Color(0xFFeb3349), const Color(0xFFf45c43)],
-            ),
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            reward.isActive
-                ? (l10n?.disponible ?? 'Disponible')
-                : (l10n?.inactifs ?? 'Épuisé'),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -323,18 +197,32 @@ class RewardCardsList extends StatelessWidget {
     }
 
     return SizedBox(
-      height: 180,
+      height: 240, // Hauteur ajustée pour les cartes verticales pastel
       child: ListView.builder(
         scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: rewards.length,
         itemBuilder: (context, index) {
           final reward = rewards[index];
-          return RewardCreditCard(
-            reward: reward,
-            index: index,
-            isDarkMode: isDarkMode,
-            onTap: onRewardTap != null ? () => onRewardTap!(reward) : null,
+          return TweenAnimationBuilder(
+            duration: Duration(milliseconds: 300 + (index * 100)),
+            tween: Tween<double>(begin: 0, end: 1),
+            builder: (context, double value, child) {
+              return Transform.translate(
+                offset: Offset(20 * (1 - value), 0),
+                child: Opacity(
+                  opacity: value,
+                  child: RewardCreditCard(
+                    reward: reward,
+                    index: index,
+                    isDarkMode: isDarkMode,
+                    onTap:
+                        onRewardTap != null ? () => onRewardTap!(reward) : null,
+                  ),
+                ),
+              );
+            },
           );
         },
       ),
@@ -346,16 +234,27 @@ class RewardCardsList extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(
-            Icons.card_giftcard_outlined,
-            size: 48,
-            color: isDarkMode ? Colors.grey[600] : Colors.grey[400],
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: isDarkMode
+                  ? Colors.white.withValues(alpha: 0.05)
+                  : Colors.grey.shade100,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.card_giftcard_outlined,
+              size: 32,
+              color: isDarkMode ? Colors.grey.shade500 : Colors.grey.shade400,
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           Text(
             'Aucune récompense',
             style: TextStyle(
-              color: isDarkMode ? Colors.grey[500] : Colors.grey[600],
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: isDarkMode ? Colors.grey.shade400 : Colors.grey.shade500,
             ),
           ),
         ],

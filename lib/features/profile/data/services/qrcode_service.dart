@@ -270,19 +270,14 @@ Future<Map<String, dynamic>> _createUserProfile(
     throw Exception('$error and no cached data available');
   }
 
-  // Créer un QR code pour le client
+  // Créer un QR code sécurisé et anonymisé pour le client (Conforme Loi 09-08 / RGPD)
   String _getQrCodeData(Map<String, dynamic> clientData) {
     final secureData = {
       'user_id': clientData['id'],
-      'nom': clientData['nom'],
-      'prenom': clientData['prenom'],
-      'email': clientData['email'],
-      'address': clientData['adr'],
-      'phone': clientData['tel'],
       'timestamp': DateTime.now().millisecondsSinceEpoch,
       'is_cached': clientData['_isCached'] ?? false,
       'is_offline': clientData['_isOffline'] ?? false,
-      'version': '1.0',
+      'version': '2.0',
     };
     return jsonEncode(secureData);
   }

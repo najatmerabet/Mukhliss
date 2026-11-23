@@ -118,6 +118,7 @@ class MockAuthClient implements IAuthClient {
     String? lastName,
     String? phone,
     String? address,
+    String? birthdate,
   }) async {
     return signUpResult ??
         const Result.failure(AuthFailure('signUpResult non configuré'));

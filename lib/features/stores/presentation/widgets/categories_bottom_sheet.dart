@@ -51,8 +51,6 @@ class CategoryEntityBottomSheet extends ConsumerStatefulWidget {
 class _CategoryEntityBottomSheetState
     extends ConsumerState<CategoryEntityBottomSheet>
     with TickerProviderStateMixin {
-  final int _storesPerPage = 5;
-  int _visibleStoreEntitysCount = 5;
   final ScrollController _scrollController = ScrollController();
   final DraggableScrollableController _draggableController =
       DraggableScrollableController();
@@ -213,8 +211,6 @@ class _CategoryEntityBottomSheetState
                                   onTap: () {
                                     setState(() {
                                       _selectedCategory = null;
-                                      _visibleStoreEntitysCount =
-                                          _storesPerPage; // Réinitialiser le compteur
                                     });
                                     widget.onCategorySelected(null, null);
                                   },
@@ -253,8 +249,6 @@ class _CategoryEntityBottomSheetState
                                       );
                                       setState(() {
                                         _selectedCategory = entity;
-                                        _visibleStoreEntitysCount =
-                                            _storesPerPage; // Réinitialiser le compteur
                                       });
                                       widget.onCategorySelected(entity, null);
                                     },

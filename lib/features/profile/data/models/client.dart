@@ -23,7 +23,7 @@ class Client {
   final String tel;
   final String password;
   final String updatedAt;
-  final int code_unique;
+  final int codeUnique;
 
   const Client({
     required this.id,
@@ -32,7 +32,7 @@ class Client {
     required this.email,
     required this.adr,
     required this.tel,
-    required this.code_unique,
+    required this.codeUnique,
     required this.password,
     required this.updatedAt,
   });

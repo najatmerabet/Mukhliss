@@ -1744,6 +1744,12 @@ abstract class AppLocalizations {
   /// **'Your unique code will be available in a few moments.'**
   String get codedisponiblebientot;
 
+  /// No description provided for @dateNaissance.
+  ///
+  /// In en, this message translates to:
+  /// **'Date of birth'**
+  String get dateNaissance;
+
   /// No description provided for @optionnel.
   ///
   /// In en, this message translates to:

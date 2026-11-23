@@ -15,6 +15,7 @@ class ProfileEntity {
   final String? address;
   final int? uniqueCode;
   final int totalPoints;
+  final DateTime? birthdate;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -27,6 +28,7 @@ class ProfileEntity {
     this.address,
     this.uniqueCode,
     this.totalPoints = 0,
+    this.birthdate,
     this.createdAt,
     this.updatedAt,
   });
@@ -59,6 +61,7 @@ class ProfileEntity {
     String? address,
     int? uniqueCode,
     int? totalPoints,
+    DateTime? birthdate,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
@@ -71,6 +74,7 @@ class ProfileEntity {
       address: address ?? this.address,
       uniqueCode: uniqueCode ?? this.uniqueCode,
       totalPoints: totalPoints ?? this.totalPoints,
+      birthdate: birthdate ?? this.birthdate,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );

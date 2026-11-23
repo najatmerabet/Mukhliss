@@ -14,8 +14,10 @@ import 'package:mukhliss/l10n/app_localizations.dart';
 import 'package:mukhliss/core/routes/app_router.dart';
 import 'package:mukhliss/core/utils/snackbar_helper.dart';
 
-// ✅ Nouveau système (inclut OtpVerificationType)
 import 'package:mukhliss/core/core.dart';
+import 'package:onesignal_flutter/onesignal_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mukhliss/features/referrals/providers/referral_provider.dart';
 
 class OtpVerificationPage extends ConsumerStatefulWidget {
   final String email;
@@ -210,10 +212,33 @@ class _OtpVerificationPageState extends ConsumerState<OtpVerificationPage>
               lastName: args['lastName'],
               phone: args['phone'],
               address: args['address'],
+              birthdate: args['birthdate'],
             );
 
             signupResult.when(
-              success: (_) {
+              success: (_) async {
+                final user = Supabase.instance.client.auth.currentUser;
+                final referralCode = args['referralCode'];
+                if (user != null && referralCode != null && referralCode.toString().isNotEmpty) {
+                  try {
+                    final referralService = ref.read(referralServiceProvider);
+                    await referralService.registerReferral(
+                      referralCode: referralCode.toString(),
+                      referredId: user.id,
+                    );
+                  } catch (e) {
+                    AppLogger.error('Erreur parrainage', tag: 'Signup', error: e);
+                  }
+                }
+                
+                final birthdate = args['birthdate']?.toString();
+                if (birthdate != null && birthdate.isNotEmpty) {
+                  final parts = birthdate.split('-');
+                  if (parts.length >= 3) {
+                    OneSignal.User.addTagWithKey("birthdate", "${parts[1]}-${parts[2]}");
+                  }
+                }
+
                 if (mounted) {
                   showSuccessSnackbar(
                     context: context,

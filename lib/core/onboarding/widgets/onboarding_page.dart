@@ -81,7 +81,7 @@ class OnboardingPage extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: data.primaryColor.withOpacity(0.1 - (index * 0.03)),
+                  color: data.primaryColor.withValues(alpha: 0.1 - (index * 0.03)),
                   width: 2,
                 ),
               ),

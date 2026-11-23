@@ -1,7 +1,7 @@
 import 'package:mukhliss/core/logger/app_logger.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:mukhliss/l10n/app_localizations.dart';
+
 import 'package:mukhliss/features/profile/data/services/qrcode_service.dart';
 import 'package:mukhliss/core/theme/app_theme.dart';
 import 'package:mukhliss/core/providers/theme_provider.dart';
@@ -127,7 +127,6 @@ class _QRCodeScreenState extends ConsumerState<QRCodeScreen> {
 Widget _buildUnifiedIdentificationCard(String qrData, int? userCode) {
   final themeMode = ref.watch(themeProvider);
   final isDarkmode = themeMode == AppThemeMode.dark;
-  final L10n = AppLocalizations.of(context);
   
   return Container(
     width: double.infinity,
@@ -306,8 +305,8 @@ Widget _buildUnifiedIdentificationCard(String qrData, int? userCode) {
                     : const Icon(Icons.refresh, size: 20),
             label: Text(_isRefreshing ? 'Tentative...' : 'Réessayer'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary.withOpacity(
-                _isRefreshing ? 0.5 : 1,
+              backgroundColor: AppColors.primary.withValues(
+                alpha: _isRefreshing ? 0.5 : 1,
               ),
               foregroundColor: Colors.white,
             ),

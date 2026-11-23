@@ -871,5 +871,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre code unique sera disponible dans quelques instants';
 
   @override
+  String get dateNaissance => 'Date de naissance';
+
+  @override
   String get optionnel => 'optionnel';
 }

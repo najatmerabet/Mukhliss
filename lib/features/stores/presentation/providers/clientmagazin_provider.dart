@@ -88,8 +88,8 @@ final clientMagazinPointsProvider = FutureProvider.autoDispose.family<
   // Convert ClientStoreModel to ClientMagazin
   return ClientMagazin(
     id: result.id,
-    client_id: result.clientId,
-    magasin_id: result.storeId,
+    clientId: result.clientId,
+    magasinId: result.storeId,
     createdAt: result.createdAt,
     cumulpoint: result.cumulPoints,
     solde: result.balance,

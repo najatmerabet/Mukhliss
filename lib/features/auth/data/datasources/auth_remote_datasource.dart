@@ -83,6 +83,7 @@ abstract class IAuthClient {
     String? lastName,
     String? phone,
     String? address,
+    String? birthdate,
   });
 
   /// Déconnexion
@@ -123,7 +124,7 @@ class SupabaseAuthClient implements IAuthClient {
   }
 
   GoogleSignIn _createGoogleSignIn() {
-    print("defaultTargetPlatform: $defaultTargetPlatform");
+    debugPrint("defaultTargetPlatform: $defaultTargetPlatform");
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       return GoogleSignIn(
         clientId:
@@ -568,6 +569,7 @@ class SupabaseAuthClient implements IAuthClient {
     String? lastName,
     String? phone,
     String? address,
+    String? birthdate,
   }) async {
     try {
       AppLogger.debug('Complétion inscription: $email');
@@ -601,6 +603,7 @@ class SupabaseAuthClient implements IAuthClient {
         'nom': lastName,
         'telephone': phone,
         'adresse': address,
+        'birthdate': birthdate,
         'code_unique': codeUnique,
       });
 

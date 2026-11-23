@@ -76,7 +76,9 @@ class _PasswordResetPageState extends ConsumerState<PasswordResetPage> {
       );
     } catch (e) {
       AppLogger.auth('Erreur inattendue', level: LogLevel.error, error: e);
-      showErrorSnackbar(context: context, message: e.toString());
+      if (mounted) {
+        showErrorSnackbar(context: context, message: e.toString());
+      }
     } finally {
       setState(() => _isLoading = false);
     }

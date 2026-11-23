@@ -14,24 +14,28 @@ class RewardModel {
   final String name;
   final int pointsRequired;
   final String? description;
+  final String? imageUrl; // NEW: Image de la récompense
   final bool isActive;
   final String storeId;
   final String? storeName;
   final String? storeLogoUrl;
   final String? storeAddress;
   final DateTime createdAt;
+  final DateTime? endDate; // NOUVEAU
 
   const RewardModel({
     required this.id,
     required this.name,
     required this.pointsRequired,
     this.description,
+    this.imageUrl, // NEW
     required this.isActive,
     required this.storeId,
     this.storeName,
     this.storeLogoUrl,
     this.storeAddress,
     required this.createdAt,
+    this.endDate,
   });
 
   /// Crée depuis JSON (Supabase)
@@ -48,6 +52,7 @@ class RewardModel {
       name: json['name'] as String? ?? '',
       pointsRequired: json['points_required'] as int? ?? 0,
       description: json['description'] as String?,
+      imageUrl: json['image_url'] as String?, // NEW
       isActive: json['is_active'] as bool? ?? false,
       storeId: json['magasin_id'] as String? ?? '',
       storeName: magasin?['nom_enseigne'] as String?,
@@ -56,6 +61,7 @@ class RewardModel {
       createdAt:
           DateTime.tryParse(json['created_at'] as String? ?? '') ??
           DateTime.now(),
+      endDate: json['end_date'] != null ? DateTime.tryParse(json['end_date'] as String) : null,
     );
   }
 
@@ -66,9 +72,11 @@ class RewardModel {
       'name': name,
       'points_required': pointsRequired,
       'description': description,
+      'image_url': imageUrl, // NEW
       'is_active': isActive,
       'magasin_id': storeId,
       'created_at': createdAt.toIso8601String(),
+      if (endDate != null) 'end_date': endDate!.toIso8601String(),
     };
   }
 
@@ -79,12 +87,14 @@ class RewardModel {
       name: name,
       pointsRequired: pointsRequired,
       description: description,
+      imageUrl: imageUrl, // NEW
       isActive: isActive,
       storeId: storeId,
       storeName: storeName,
       storeLogoUrl: storeLogoUrl,
       storeAddress: storeAddress,
       createdAt: createdAt,
+      endDate: endDate,
     );
   }
 
@@ -95,12 +105,14 @@ class RewardModel {
       name: entity.name,
       pointsRequired: entity.pointsRequired,
       description: entity.description,
+      imageUrl: entity.imageUrl, // NEW
       isActive: entity.isActive,
       storeId: entity.storeId,
       storeName: entity.storeName,
       storeLogoUrl: entity.storeLogoUrl,
       storeAddress: entity.storeAddress,
       createdAt: entity.createdAt,
+      endDate: entity.endDate,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mukhliss/l10n/app_localizations.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:mukhliss/core/auth/auth_providers.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mukhliss/core/providers/theme_provider.dart';
@@ -34,6 +35,7 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _addressController = TextEditingController();
+  final TextEditingController _birthdateController = TextEditingController();
   bool _isEditing = false;
   final _formKey = GlobalKey<FormState>();
   String? _currentUserId;
@@ -74,6 +76,7 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
       _emailController.clear();
       _phoneController.clear();
       _addressController.clear();
+      _birthdateController.clear();
     });
     _loadUserData();
   }
@@ -85,6 +88,7 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
+    _birthdateController.dispose();
     super.dispose();
   }
 
@@ -140,6 +144,16 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
             _emailController.text = response['email'] ?? '';
             _phoneController.text = response['telephone'] ?? '';
             _addressController.text = response['adresse'] ?? '';
+            _birthdateController.text = response['birthdate'] ?? '';
+            
+            // Envoyer le tag d'anniversaire à OneSignal
+            if (response['birthdate'] != null && response['birthdate'].toString().isNotEmpty) {
+              final parts = response['birthdate'].toString().split('-');
+              if (parts.length >= 3) {
+                OneSignal.User.addTagWithKey("birthdate", "${parts[1]}-${parts[2]}");
+              }
+            }
+            
             _isLoading = false;
           });
         } else {
@@ -170,6 +184,7 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
               _emailController.text = userData['email'] as String;
               _phoneController.text = userData['telephone'] as String;
               _addressController.text = userData['adresse'] as String;
+              _birthdateController.text = '';
               _isLoading = false;
             });
           } catch (insertError) {
@@ -231,6 +246,7 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
         'email': _emailController.text.trim(),
         'telephone': _phoneController.text.trim(),
         'adresse': _addressController.text.trim(),
+        'birthdate': _birthdateController.text.trim().isNotEmpty ? _birthdateController.text.trim() : null,
         'updated_at': DateTime.now().toIso8601String(),
       };
 
@@ -239,6 +255,16 @@ class _ProfileScreenstate extends ConsumerState<ProfileScreen> {
 
       // Reload user data to reflect changes
       await _loadUserData();
+
+      // Mettre à jour le tag OneSignal
+      if (_birthdateController.text.trim().isNotEmpty) {
+        final parts = _birthdateController.text.trim().split('-');
+        if (parts.length >= 3) {
+          OneSignal.User.addTagWithKey("birthdate", "${parts[1]}-${parts[2]}");
+        }
+      } else {
+        OneSignal.User.removeTag("birthdate");
+      }
 
       if (mounted) {
         setState(() {
@@ -685,6 +711,29 @@ Connectivity status:
         context: context,
         isDarkMode: isDarkMode,
       ),
+      const SizedBox(height: 16),
+      AppFormFields.buildModernTextField(
+        controller: _birthdateController,
+        label: l10n?.dateNaissance ?? 'Date de naissance',
+        icon: Icons.cake_outlined,
+        readOnly: true,
+        context: context,
+        isDarkMode: isDarkMode,
+        onTap: () async {
+          final date = await showDatePicker(
+            context: context,
+            initialDate: DateTime.now().subtract(const Duration(days: 365 * 25)),
+            firstDate: DateTime(1900),
+            lastDate: DateTime.now(),
+          );
+          if (date != null) {
+            // ignore: invalid_use_of_protected_member
+            setState(() {
+              _birthdateController.text = date.toIso8601String().split('T')[0];
+            });
+          }
+        },
+      ),
     ];
   }
 
@@ -702,6 +751,11 @@ Connectivity status:
         Icons.phone_outlined,
         'Téléphone',
         _userData?['telephone'] ?? '',
+      ),
+      _buildInfoRow(
+        Icons.cake_outlined,
+        'Date de naissance',
+        _userData?['birthdate'] ?? '',
       ),
     ];
   }
@@ -903,12 +957,12 @@ Connectivity status:
                                           Shadow(
                                             color:
                                                 isDarkMode
-                                                    ? Colors.black.withOpacity(
-                                                      0.5,
-                                                    )
-                                                    : Colors.grey.withOpacity(
-                                                      0.3,
-                                                    ),
+                                                     ? Colors.black.withValues(
+                                                       alpha: 0.5,
+                                                     )
+                                                     : Colors.grey.withValues(
+                                                       alpha: 0.3,
+                                                     ),
                                             blurRadius: 10,
                                             offset: Offset(0, 2),
                                           ),

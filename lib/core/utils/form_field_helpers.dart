@@ -15,9 +15,10 @@ class AppFormFields {
     int maxLines = 1,
     bool enabled = true,
     String? hintText,
-    bool isDarkMode=false ,
+    bool isDarkMode = false,
+    bool readOnly = false,
+    VoidCallback? onTap,
   }) {
-    
     
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -39,6 +40,8 @@ class AppFormFields {
           inputFormatters: inputFormatters,
           maxLines: maxLines,
           enabled: enabled,
+          readOnly: readOnly,
+          onTap: onTap,
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w500,

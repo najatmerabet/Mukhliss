@@ -34,7 +34,7 @@ class _DraggableBottomSheetWrapperState extends State<DraggableBottomSheetWrappe
   late AnimationController _controller;
   late Animation<Offset> _offsetAnimation;
   double _dragOffset = 0;
-  bool _isDragging = false;
+
 
   @override
   void initState() {
@@ -62,7 +62,6 @@ class _DraggableBottomSheetWrapperState extends State<DraggableBottomSheetWrappe
   }
 
   void _onDragStart(DragStartDetails details) {
-    _isDragging = true;
     _dragOffset = 0;
   }
 
@@ -76,7 +75,6 @@ class _DraggableBottomSheetWrapperState extends State<DraggableBottomSheetWrappe
   }
 
   void _onDragEnd(DragEndDetails details) {
-    _isDragging = false;
     
     // Si drag > 100px ou vélocité > 500, fermer
     if (_dragOffset > 100 || details.velocity.pixelsPerSecond.dy > 500) {

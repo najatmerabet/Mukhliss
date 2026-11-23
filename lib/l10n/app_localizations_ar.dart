@@ -858,5 +858,8 @@ class AppLocalizationsAr extends AppLocalizations {
       'سيكون رمزك الفريد متاحًا خلال لحظات قليلة.';
 
   @override
+  String get dateNaissance => 'تاريخ الميلاد';
+
+  @override
   String get optionnel => 'اختياري';
 }

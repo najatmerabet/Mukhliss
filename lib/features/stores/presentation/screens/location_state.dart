@@ -113,7 +113,6 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
   Timer? navigationTimer;
   
   // GPS temps réel
-  Position? _lastKnownPosition;
   DateTime? _lastRouteUpdate;
   int _deviationCount = 0;
   static const double _deviationThreshold = 50.0; // mètres
@@ -159,7 +158,7 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
   void _onPositionUpdate(Position position) {
     if (!isNavigating || selectedShop == null) return;
     
-    _lastKnownPosition = position;
+
     
     // 1. Vérifier si arrivé à destination
     final distanceToDestination = Geolocator.distanceBetween(

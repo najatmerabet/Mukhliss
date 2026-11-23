@@ -15,6 +15,7 @@ class ProfileModel {
   final String? address;
   final int? uniqueCode;
   final int totalPoints;
+  final DateTime? birthdate;
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -27,6 +28,7 @@ class ProfileModel {
     this.address,
     this.uniqueCode,
     this.totalPoints = 0,
+    this.birthdate,
     this.createdAt,
     this.updatedAt,
   });
@@ -42,6 +44,10 @@ class ProfileModel {
       address: json['adr'] as String?,
       uniqueCode: json['code_unique'] as int?,
       totalPoints: json['points_total'] as int? ?? 0,
+      birthdate:
+          json['birthdate'] != null
+              ? DateTime.tryParse(json['birthdate'] as String)
+              : null,
       createdAt:
           json['created_at'] != null
               ? DateTime.tryParse(json['created_at'] as String)
@@ -64,6 +70,7 @@ class ProfileModel {
       'adr': address,
       'code_unique': uniqueCode,
       'points_total': totalPoints,
+      'birthdate': birthdate?.toIso8601String().split('T')[0],
       'updated_at': DateTime.now().toIso8601String(),
     };
   }
@@ -79,6 +86,7 @@ class ProfileModel {
       address: address,
       uniqueCode: uniqueCode,
       totalPoints: totalPoints,
+      birthdate: birthdate,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -95,6 +103,7 @@ class ProfileModel {
       address: entity.address,
       uniqueCode: entity.uniqueCode,
       totalPoints: entity.totalPoints,
+      birthdate: entity.birthdate,
       createdAt: entity.createdAt,
       updatedAt: entity.updatedAt,
     );

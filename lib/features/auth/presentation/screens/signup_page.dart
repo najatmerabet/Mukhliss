@@ -40,6 +40,8 @@ class _SignupPageState extends ConsumerState<SignupPage>
   final _lastNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
+  final _birthdateController = TextEditingController();
+  final _referralCodeController = TextEditingController();
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -104,6 +106,8 @@ class _SignupPageState extends ConsumerState<SignupPage>
     _lastNameController.dispose();
     _phoneController.dispose();
     _addressController.dispose();
+    _birthdateController.dispose();
+    _referralCodeController.dispose();
     super.dispose();
   }
 
@@ -134,6 +138,8 @@ class _SignupPageState extends ConsumerState<SignupPage>
                 'lastName': _lastNameController.text.trim(),
                 'phone': _phoneController.text.trim(),
                 'address': _addressController.text.trim(),
+                'birthdate': _birthdateController.text.trim(),
+                'referralCode': _referralCodeController.text.trim(),
               },
             );
           }
@@ -368,7 +374,40 @@ class _SignupPageState extends ConsumerState<SignupPage>
             icon: Icons.location_on_outlined,
             maxLines: 2,
             // Address is optional - no validation required
+          ),
 
+          const SizedBox(height: 24),
+
+          // Date de naissance (Optionnel)
+          AppFormFields.buildModernTextField(
+            context: context,
+            controller: _birthdateController,
+            label: '${l10n?.dateNaissance ?? 'Date de naissance'} (${l10n?.optionnel ?? 'optionnel'})',
+            icon: Icons.cake_outlined,
+            readOnly: true,
+            onTap: () async {
+              final date = await showDatePicker(
+                context: context,
+                initialDate: DateTime.now().subtract(const Duration(days: 365 * 25)),
+                firstDate: DateTime(1900),
+                lastDate: DateTime.now(),
+              );
+              if (date != null) {
+                setState(() {
+                  _birthdateController.text = date.toIso8601String().split('T')[0];
+                });
+              }
+            },
+          ),
+
+          const SizedBox(height: 24),
+
+          // Code de parrainage (Optionnel)
+          AppFormFields.buildModernTextField(
+            context: context,
+            controller: _referralCodeController,
+            label: 'Code de parrainage (Optionnel)',
+            icon: Icons.card_giftcard_rounded,
           ),
 
           const SizedBox(height: 24),

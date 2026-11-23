@@ -36,6 +36,7 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
   late AnimationController _shimmerController;
   late AnimationController _fadeController;
   late TabController _tabController;
+  String? _selectedStoreId;
 
   @override
   bool get wantKeepAlive => true;
@@ -117,6 +118,7 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
           return [
             AppBarTypes.offersAppBar(context),
             _buildTabBar(l10n, isDarkMode),
+            _buildStoreFilter(isDarkMode),
           ];
         },
         body: TabBarView(
@@ -223,6 +225,79 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
     );
   }
 
+  Widget _buildStoreFilter(bool isDarkMode) {
+    final rewardsAsync = ref.watch(allRewardsProvider);
+    
+    return rewardsAsync.maybeWhen(
+      data: (rewards) {
+        if (rewards.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+        
+        final Map<String, String> stores = {};
+        for (var r in rewards) {
+          if (r.storeName != null && r.storeId.isNotEmpty) {
+            stores[r.storeId] = r.storeName!;
+          }
+        }
+        
+        if (stores.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+
+        return SliverToBoxAdapter(
+          child: Container(
+            height: 36,
+            margin: const EdgeInsets.only(bottom: 8),
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              physics: const BouncingScrollPhysics(),
+              children: [
+                _buildFilterChip('Tous', null, isDarkMode),
+                const SizedBox(width: 8),
+                ...stores.entries.map((e) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _buildFilterChip(e.value, e.key, isDarkMode),
+                  );
+                }),
+              ],
+            ),
+          ),
+        );
+      },
+      orElse: () => const SliverToBoxAdapter(child: SizedBox.shrink()),
+    );
+  }
+
+  Widget _buildFilterChip(String label, String? storeId, bool isDarkMode) {
+    final isSelected = _selectedStoreId == storeId;
+    return ChoiceChip(
+      label: Text(label),
+      selected: isSelected,
+      onSelected: (selected) {
+        setState(() {
+          _selectedStoreId = selected ? storeId : null;
+        });
+      },
+      selectedColor: isDarkMode ? const Color(0xFF6366F1).withValues(alpha: 0.2) : const Color(0xFF6366F1).withValues(alpha: 0.1),
+      labelStyle: TextStyle(
+        color: isSelected 
+            ? const Color(0xFF6366F1)
+            : (isDarkMode ? Colors.white70 : Colors.black87),
+        fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
+        fontSize: 13,
+      ),
+      backgroundColor: isDarkMode ? const Color(0xFF1A1F36) : Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: isSelected 
+              ? const Color(0xFF6366F1)
+              : (isDarkMode ? Colors.white24 : Colors.grey.shade300),
+        ),
+      ),
+      showCheckmark: false,
+    );
+  }
+
   Widget _buildAvailableOffers(AppLocalizations? l10n, bool isDarkMode) {
     if (_isCheckingConnectivity) {
       return _buildConnectivityCheckWidget();
@@ -240,14 +315,19 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
       },
       child: rewardsAsync.when(
         data: (rewards) {
-          if (rewards.isEmpty) {
+          var filteredRewards = rewards;
+          if (_selectedStoreId != null) {
+            filteredRewards = rewards.where((r) => r.storeId == _selectedStoreId).toList();
+          }
+
+          if (filteredRewards.isEmpty) {
             return _buildNoRewardsWidget(l10n, isDarkMode, false);
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(vertical: 24),
             physics: const BouncingScrollPhysics(),
-            itemCount: rewards.length,
+            itemCount: filteredRewards.length,
             itemBuilder: (context, index) {
               return TweenAnimationBuilder(
                 duration: Duration(milliseconds: 400 + (index * 100)),
@@ -257,7 +337,7 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
                     offset: Offset(0, 20 * (1 - value)),
                     child: Opacity(
                       opacity: value,
-                      child: _buildRewardCard(rewards[index], isDarkMode),
+                      child: _buildRewardCard(filteredRewards[index], isDarkMode, index),
                     ),
                   );
                 },
@@ -291,14 +371,19 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
       },
       child: clientOffersAsync.when(
         data: (clientOffers) {
-          if (clientOffers.isEmpty) {
+          var filteredOffers = clientOffers;
+          if (_selectedStoreId != null) {
+            filteredOffers = clientOffers.where((o) => o.reward.storeId == _selectedStoreId).toList();
+          }
+
+          if (filteredOffers.isEmpty) {
             return _buildNoRewardsWidget(l10n, isDarkMode, true);
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(vertical: 24),
             physics: const BouncingScrollPhysics(),
-            itemCount: clientOffers.length,
+            itemCount: filteredOffers.length,
             itemBuilder: (context, index) {
               return TweenAnimationBuilder(
                 duration: Duration(milliseconds: 400 + (index * 100)),
@@ -309,8 +394,9 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
                     child: Opacity(
                       opacity: value,
                       child: _buildClaimedRewardCard(
-                        clientOffers[index],
+                        filteredOffers[index],
                         isDarkMode,
+                        index,
                       ),
                     ),
                   );
@@ -606,418 +692,381 @@ class _MyOffersScreenState extends ConsumerState<MyOffersScreen>
     );
   }
 
-  Widget _buildRewardCard(RewardEntity reward, bool isDarkMode) {
-    final isNew = reward.isNew;
-    final l10n = AppLocalizations.of(context);
+  Widget _buildRewardCard(RewardEntity reward, bool isDarkMode, int index) {
+    final titleColor = isDarkMode ? Colors.white : const Color(0xFF111827);
+    final descColor = isDarkMode ? Colors.white70 : const Color(0xFF6B7280);
+    
+    // Palette très douce pour les icônes
+    final palettes = [
+      (bg: const Color(0xFFEEF2FF), iconColor: const Color(0xFF4F46E5), icon: Icons.local_offer_rounded), // Indigo pastel
+      (bg: const Color(0xFFFEF2F2), iconColor: const Color(0xFFE11D48), icon: Icons.local_offer_rounded), // Rose pastel
+      (bg: const Color(0xFFF0FDF4), iconColor: const Color(0xFF16A34A), icon: Icons.card_giftcard_rounded), // Vert pastel
+      (bg: const Color(0xFFFDF4FF), iconColor: const Color(0xFFC026D3), icon: Icons.local_offer_rounded), // Fuchsia pastel
+    ];
+    final p = palettes[index % palettes.length];
+
+    // Fond pastel très léger pour donner de la vie au lieu du blanc pur
+    final bgColor = isDarkMode ? p.iconColor.withValues(alpha: 0.05) : p.bg;
+    final shadowColor = isDarkMode ? Colors.transparent : p.iconColor.withValues(alpha: 0.1);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
-      padding: const EdgeInsets.all(20),
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       decoration: BoxDecoration(
-        color: isDarkMode ? const Color(0xFF1C1C1E) : Colors.white,
+        color: bgColor,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: isDarkMode
-                ? Colors.black.withValues(alpha: 0.4)
-                : Colors.black.withValues(alpha: 0.06),
-            blurRadius: 20,
+            color: shadowColor,
+            blurRadius: 24,
             offset: const Offset(0, 8),
-            spreadRadius: 0,
-          ),
-          if (!isDarkMode)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header : Logo + Magasin + Badge NEW
-          Row(
-            children: [
-              // Logo circulaire avec ombre
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.1),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: ClipOval(
-                  child: reward.storeLogoUrl != null &&
-                          reward.storeLogoUrl!.isNotEmpty
-                      ? Image.network(
-                          reward.storeLogoUrl!,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) =>
-                              Container(
-                            color: isDarkMode
-                                ? const Color(0xFF2C2C2E)
-                                : const Color(0xFFF2F2F7),
-                            child: Icon(
-                              Icons.storefront_rounded,
-                              size: 24,
-                              color: isDarkMode
-                                  ? Colors.white30
-                                  : Colors.grey.shade400,
-                            ),
-                          ),
-                        )
-                      : Container(
-                          color: isDarkMode
-                              ? const Color(0xFF2C2C2E)
-                              : const Color(0xFFF2F2F7),
-                          child: Icon(
-                            Icons.storefront_rounded,
-                            size: 24,
-                            color: isDarkMode
-                                ? Colors.white30
-                                : Colors.grey.shade400,
-                          ),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              // Nom du magasin
-              Expanded(
-                child: Text(
-                  reward.storeName ?? 'Magasin partenaire',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color:
-                        isDarkMode ? Colors.white60 : const Color(0xFF8E8E93),
-                    letterSpacing: -0.2,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              // Badge NEW
-              if (isNew)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF34C759),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    l10n?.nouveau ?? 'NEW',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.3,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 18),
-
-          // Titre de l'offre
-          Text(
-            reward.name,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: isDarkMode ? Colors.white : const Color(0xFF1C1C1E),
-              letterSpacing: -0.5,
-              height: 1.25,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-
-          // Description
-          if (reward.description != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              reward.description!,
-              style: TextStyle(
-                fontSize: 15,
-                color: isDarkMode ? Colors.white38 : const Color(0xFF8E8E93),
-                height: 1.4,
-                letterSpacing: -0.2,
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-
-          const SizedBox(height: 18),
-
-          // Footer : Points badge aligné à droite
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFFFB800), Color(0xFFFF9500)],
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF9500).withValues(alpha: 0.35),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.star_rounded,
-                      size: 18,
-                      color: Colors.white,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${reward.pointsRequired}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      'pts',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontWeight: FontWeight.w500,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildClaimedRewardCard(ClaimedOffer offer, bool isDarkMode) {
-    final l10n = AppLocalizations.of(context);
-
-    return Container(
-      margin: const EdgeInsets.only(bottom: 20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: isDarkMode
-              ? [const Color(0xFF1E2337), const Color(0xFF0F1425)]
-              : [Colors.white, const Color(0xFFF8F9FE)],
-        ),
-        borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: const Color(0xFF10B981).withValues(alpha: 0.3),
-          width: 2,
+          color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.withValues(alpha: 0.1),
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF10B981).withValues(alpha: 0.15),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header avec badge "Utilisé"
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  const Color(0xFF10B981).withValues(alpha: 0.15),
-                  const Color(0xFF10B981).withValues(alpha: 0.05),
-                ],
-              ),
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(22),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: (reward.isActive && !reward.isExpired) ? () {} : null,
+          borderRadius: BorderRadius.circular(20),
+          child: Opacity(
+            opacity: (reward.isActive && !reward.isExpired) ? 1.0 : 0.5,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Container(
+                  width: 52,
+                  height: 52,
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF10B981), Color(0xFF059669)],
+                    gradient: reward.storeLogoUrl == null ? LinearGradient(
+                      colors: [p.iconColor.withValues(alpha: 0.6), p.iconColor],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ) : null,
+                    color: isDarkMode ? p.iconColor.withValues(alpha: 0.2) : p.bg,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: p.iconColor.withValues(alpha: 0.3),
+                      width: 2,
                     ),
-                    borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                        color: p.iconColor.withValues(alpha: 0.2),
                         blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),
                     ],
+                    image: reward.storeLogoUrl != null
+                        ? DecorationImage(
+                            image: NetworkImage(reward.storeLogoUrl!),
+                            fit: BoxFit.cover,
+                          )
+                        : null,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.check_circle,
-                        size: 14,
-                        color: Colors.white,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        l10n?.utilise ?? 'UTILISÉ',
-                        style: const TextStyle(
+                  child: reward.storeLogoUrl == null
+                      ? Icon(
+                          p.icon,
                           color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0.5,
-                        ),
-                      ),
-                    ],
-                  ),
+                          size: 24,
+                        )
+                      : null,
                 ),
-                const Spacer(),
-                Text(
-                  _formatDate(offer.claimedAt),
-                  style: TextStyle(
-                    color: isDarkMode ? Colors.white60 : Colors.black45,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                  const SizedBox(width: 16),
+                  
+                  // Textes
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          reward.name,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: titleColor,
+                            letterSpacing: -0.3,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          reward.storeName ?? 'Magasin',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                            color: descColor,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (reward.storeAddress != null) ...[
+                          const SizedBox(height: 2),
+                          Row(
+                            children: [
+                              Icon(Icons.location_on_rounded, size: 10, color: descColor.withValues(alpha: 0.8)),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  reward.storeAddress!,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w400,
+                                    color: descColor.withValues(alpha: 0.8),
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                        if (reward.endDate != null) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(
+                                reward.isExpired ? Icons.error_outline_rounded : Icons.access_time_rounded,
+                                size: 12,
+                                color: reward.isExpired ? Colors.red.shade400 : Colors.orange.shade500,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                reward.isExpired 
+                                    ? 'Expiré' 
+                                    : 'Expire le ${reward.endDate!.day.toString().padLeft(2, '0')}/${reward.endDate!.month.toString().padLeft(2, '0')}/${reward.endDate!.year}',
+                                style: TextStyle(
+                                  color: reward.isExpired ? Colors.red.shade400 : Colors.orange.shade500,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ] else if (!reward.isActive) ...[
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.block_rounded,
+                                size: 12,
+                                color: Colors.red.shade400,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Épuisé',
+                                style: TextStyle(
+                                  color: Colors.red.shade400,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          // Contenu
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            const Color(0xFF10B981).withValues(alpha: 0.2),
-                            const Color(0xFF10B981).withValues(alpha: 0.1),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                          width: 1,
-                        ),
+                  const SizedBox(width: 12),
+                  
+                  // Badge Minimaliste mais Vibrant de Points
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [p.iconColor.withValues(alpha: 0.8), p.iconColor],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
-                      child: const Icon(
-                        Icons.card_giftcard_rounded,
-                        size: 24,
-                        color: Color(0xFF10B981),
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: p.iconColor.withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      '${reward.pointsRequired} pts',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: 'Poppins',
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            offer.reward.storeName ?? 'Magasin',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  isDarkMode ? Colors.white70 : Colors.black54,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildClaimedRewardCard(ClaimedOffer offer, bool isDarkMode, int index) {
+    final titleColor = isDarkMode ? Colors.white : const Color(0xFF111827);
+    final descColor = isDarkMode ? Colors.white70 : const Color(0xFF6B7280);
+    
+    final primaryColor = const Color(0xFF16A34A);
+    final bgColor = isDarkMode ? primaryColor.withValues(alpha: 0.05) : const Color(0xFFF0FDF4); // Vert pastel très clair
+    final shadowColor = isDarkMode ? Colors.transparent : primaryColor.withValues(alpha: 0.1);
+    
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: shadowColor,
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+        border: Border.all(
+          color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.withValues(alpha: 0.1),
+          width: 1,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: () {},
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Logo Magasin ou Icône Check
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    gradient: offer.reward.storeLogoUrl == null ? LinearGradient(
+                      colors: [primaryColor.withValues(alpha: 0.6), primaryColor],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ) : null,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: primaryColor.withValues(alpha: 0.3),
+                      width: 2,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: primaryColor.withValues(alpha: 0.2),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                    image: offer.reward.storeLogoUrl != null
+                        ? DecorationImage(
+                            image: NetworkImage(offer.reward.storeLogoUrl!),
+                            fit: BoxFit.cover,
+                            colorFilter: ColorFilter.mode(
+                              Colors.black.withValues(alpha: 0.2),
+                              BlendMode.darken,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
+                          )
+                        : null,
+                  ),
+                  child: offer.reward.storeLogoUrl == null
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        )
+                      : null,
+                ),
+                const SizedBox(width: 16),
+                
+                // Textes
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        offer.reward.name,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: titleColor,
+                          letterSpacing: -0.3,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  offer.reward.storeName ?? 'Magasin',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                    color: descColor,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (offer.reward.storeAddress != null) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    children: [
+                                      Icon(Icons.location_on_rounded, size: 10, color: descColor.withValues(alpha: 0.8)),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          offer.reward.storeAddress!,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w400,
+                                            color: descColor.withValues(alpha: 0.8),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _formatDate(offer.claimedAt),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: descColor,
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  offer.reward.name,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDarkMode ? Colors.white : const Color(0xFF1A1F36),
-                    height: 1.3,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.stars_rounded,
-                        size: 14,
-                        color: Color(0xFF10B981),
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        '${offer.reward.pointsRequired} pts',
-                        style: const TextStyle(
-                          color: Color(0xFF10B981),
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

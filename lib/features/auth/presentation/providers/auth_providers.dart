@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/datasources/auth_remote_datasource.dart';
 import '../../domain/entities/user_entity.dart';
 import '../../domain/entities/auth_types.dart';
+import 'package:onesignal_flutter/onesignal_flutter.dart';
 
 // ============================================================
 // CONFIGURATION
@@ -168,8 +169,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     _authClient.authStateChanges.listen((user) {
       if (user != null) {
         state = AuthState.authenticated(user);
+        OneSignal.login(user.id);
       } else {
         state = const AuthState.unauthenticated();
+        OneSignal.logout();
       }
     });
 
@@ -177,6 +180,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final currentUser = _authClient.currentUser;
     if (currentUser != null) {
       state = AuthState.authenticated(currentUser);
+      OneSignal.login(currentUser.id);
     } else {
       state = const AuthState.unauthenticated();
     }

@@ -11,24 +11,28 @@ class RewardEntity {
   final String name;
   final int pointsRequired;
   final String? description;
+  final String? imageUrl; // NEW: image prédéfinie de la récompense
   final bool isActive;
   final String storeId;
   final String? storeName;
   final String? storeLogoUrl;
   final String? storeAddress;
   final DateTime createdAt;
+  final DateTime? endDate; // NOUVEAU
 
   const RewardEntity({
     required this.id,
     required this.name,
     required this.pointsRequired,
     this.description,
+    this.imageUrl,
     required this.isActive,
     required this.storeId,
     this.storeName,
     this.storeLogoUrl,
     this.storeAddress,
     required this.createdAt,
+    this.endDate,
   });
 
   /// Crée une RewardEntity vide (pour fallback)
@@ -43,9 +47,15 @@ class RewardEntity {
     );
   }
 
-  /// Vérifie si le client a assez de points
+  /// Vérifie si le client a assez de points et que l'offre n'est pas expirée
   bool canRedeem(int clientPoints) =>
-      isActive && clientPoints >= pointsRequired;
+      isActive && !isExpired && clientPoints >= pointsRequired;
+
+  /// Vérifie si l'offre a expiré
+  bool get isExpired {
+    if (endDate == null) return false;
+    return DateTime.now().isAfter(endDate!);
+  }
 
   /// Vérifie si c'est une nouvelle récompense (moins de 7 jours)
   bool get isNew {

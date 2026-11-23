@@ -4,6 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:mukhliss/l10n/app_localizations.dart';
 import 'package:mukhliss/features/rewards/rewards.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mukhliss/features/referrals/providers/referral_provider.dart';
+import 'package:mukhliss/core/utils/snackbar_helper.dart';
 
 import 'package:mukhliss/features/stores/domain/entities/category_entity.dart';
 import 'package:mukhliss/features/stores/domain/entities/store_entity.dart';
@@ -323,8 +327,8 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
                                         ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withOpacity(
-                                              0.1,
+                                            color: Colors.black.withValues(
+                                              alpha: 0.1,
                                             ),
                                             blurRadius: 8,
                                             offset: const Offset(0, 4),
@@ -377,8 +381,8 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
                                         height: 1.1,
                                         shadows: [
                                           Shadow(
-                                            color: Colors.black.withOpacity(
-                                              0.3,
+                                            color: Colors.black.withValues(
+                                              alpha: 0.3,
                                             ),
                                             offset: const Offset(0, 2),
                                             blurRadius: 4,
@@ -504,7 +508,9 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
                             ? _buildEmptyState(isDarkMode)
                             : _buildOffersList(rewards, isDarkMode, l10n),
               ),
-              // ajouter un espace
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              _buildReferralBanner(isDarkMode, l10n),
+              const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
               // Boutons d'action
               SliverToBoxAdapter(
@@ -799,259 +805,144 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
   );
   Widget _buildShimmerPlaceholder() => const ShopShimmerPlaceholder();
 
-  // 🎫 DESIGN: Style Carte de Crédit avec gradients
   Widget _buildCreditCardStyle(RewardEntity offer, bool isDarkMode, int index) {
-    // Palette de dégradés colorés variés
-    final List<List<Color>> gradients = [
-      [const Color(0xFF667eea), const Color(0xFF764ba2)], // Violet-Purple
-      [const Color(0xFFf093fb), const Color(0xFFF5576c)], // Rose-Rouge
-      [const Color(0xFF4facfe), const Color(0xFF00f2fe)], // Bleu clair
-      [const Color(0xFF43e97b), const Color(0xFF38f9d7)], // Vert-Cyan
-      [const Color(0xFFfa709a), const Color(0xFFfee140)], // Rose-Jaune
-      [const Color(0xFFff9a56), const Color(0xFFff6a88)], // Orange-Coral
-      [const Color(0xFF30cfd0), const Color(0xFF330867)], // Cyan-Violet foncé
-      [const Color(0xFFa8edea), const Color(0xFFfed6e3)], // Pastel multicolore
+    // palettes inspirées de l'image
+    final palettes = [
+      (
+        bg: const Color(0xFF6D28D9), // purple
+        icon: Icons.headphones_rounded,
+      ),
+      (
+        bg: const Color(0xFFF43F5E), // red/pink
+        icon: Icons.local_offer_rounded,
+      ),
+      (
+        bg: const Color(0xFF0EA5E9), // blue
+        icon: Icons.local_shipping_rounded,
+      ),
+      (
+        bg: const Color(0xFF10B981), // green
+        icon: Icons.card_giftcard_rounded,
+      ),
     ];
-    final l10n = AppLocalizations.of(context);
-    final selectedGradient = gradients[index % gradients.length];
+    final p = palettes[index % palettes.length];
 
-    return Container(
-      width: 200,
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.only(bottom: 60),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: selectedGradient,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: selectedGradient[0].withValues(alpha: 0.4),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-              spreadRadius: -5,
-            ),
-            BoxShadow(
-              color: selectedGradient[1].withValues(alpha: 0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            onTap: offer.isActive ? () => _showRewardDetails(offer) : null,
-            borderRadius: BorderRadius.circular(16),
-            child: Stack(
-              children: [
-                // Cercles décoratifs
-                Positioned(
-                  bottom: -20,
-                  left: -20,
-                  child: Container(
-                    width: 80,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.15),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: -15,
-                  right: -15,
-                  child: Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: Colors.white.withValues(alpha: 0.1),
-                    ),
-                  ),
-                ),
-                // Badge "Épuisé"
-                if (!offer.isActive)
-                  Positioned(
-                    top: 16,
-                    right: 16,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
+    final titleColor = isDarkMode ? Colors.white : const Color(0xFF111827);
+    final descColor = isDarkMode ? Colors.white70 : const Color(0xFF6B7280);
+
+    return Opacity(
+      opacity: (offer.isActive && !offer.isExpired) ? 1.0 : 0.5,
+      child: InkWell(
+        onTap: (offer.isActive && !offer.isExpired) ? () => _showRewardDetails(offer) : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // TITRE ET DESCRIPTION
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      offer.name.toUpperCase(),
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        color: titleColor,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
                       ),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          width: 2,
-                        ),
-                      ),
-                      child: const Text(
-                        'ÉPUISÉ',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (offer.description != null && offer.description!.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        offer.description!,
                         style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.5,
+                          color: descColor,
+                          fontSize: 12,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                  ),
-                // Contenu principal
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // En-tête avec logo
+                    ],
+                    if (offer.endDate != null) ...[
+                      const SizedBox(height: 6),
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              color: Colors.white.withValues(alpha: 0.9),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.white.withValues(alpha: 0.5),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: Icon(
-                              Icons.celebration_rounded,
-                              size: 22,
-                              color: selectedGradient[0],
-                            ),
+                          Icon(
+                            offer.isExpired ? Icons.cancel_rounded : Icons.schedule_rounded,
+                            size: 12,
+                            color: offer.isExpired ? Colors.red : Colors.orange,
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  offer.name,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.bold,
-                                    height: 1.2,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black26,
-                                        blurRadius: 6,
-                                        offset: Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  offer.description ?? '',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.95),
-                                    fontSize: 10,
-                                    height: 1.3,
-                                  ),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                          const SizedBox(width: 4),
+                          Text(
+                            offer.isExpired 
+                                ? 'Expiré' 
+                                : 'Expire le ${offer.endDate!.day.toString().padLeft(2, '0')}/${offer.endDate!.month.toString().padLeft(2, '0')}/${offer.endDate!.year}',
+                            style: TextStyle(
+                              color: offer.isExpired ? Colors.red : Colors.orange,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-                      // Barre de séparation
-                      Container(
-                        height: 1.5,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(1),
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0.1),
-                              Colors.white.withValues(alpha: 0.6),
-                              Colors.white.withValues(alpha: 0.1),
-                            ],
+                    ] else if (!offer.isActive) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.block_rounded,
+                            size: 12,
+                            color: Colors.red.shade400,
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      // Points requis
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.2),
-                            width: 1,
+                          const SizedBox(width: 4),
+                          Text(
+                            'Épuisé',
+                            style: TextStyle(
+                              color: Colors.red.shade400,
+                              fontSize: 11,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white.withValues(alpha: 0.3),
-                              ),
-                              child: Icon(
-                                Icons.stars_rounded,
-                                color: Colors.amber.shade200,
-                                size: 14,
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              '${offer.pointsRequired}',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              l10n?.points ?? 'pts',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.85),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
                     ],
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+
+              // Badge de points (pastel)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                  color: p.bg.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_awesome, color: p.bg, size: 12),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${offer.pointsRequired} Points',
+                      style: TextStyle(
+                        color: p.bg,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
     );
-  }
-
-  // Fonction helper pour formater la date
-  String _formatDate(DateTime date) {
-    return '${date.day}/${date.month}/${date.year}';
   }
 
   // Fonction pour afficher les détails du reward
@@ -1111,70 +1002,274 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
     bool isDarkMode,
     AppLocalizations? l10n,
   ) {
-    return SliverList(
-      delegate: SliverChildListDelegate([
-        const SizedBox(height: 32),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Row(
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDarkMode ? const Color(0xFF1E2235) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.withValues(alpha: 0.2),
+              width: 1,
+            ),
+            boxShadow: [
+              if (!isDarkMode)
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.local_offer_rounded,
-                color: Colors.orange.shade400,
-                size: 28,
-              ),
-              const SizedBox(width: 12),
-              // ✅ FIX: Wrappez le texte dans Expanded pour éviter l'overflow
-              Expanded(
-                child: Text(
-                  l10n?.offredisponible ?? 'Offres disponibles',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: isDarkMode ? Colors.white : Colors.black87,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                  maxLines: 1,
+              // HEADER (Titre + Badge + Voir tout)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          l10n?.offredisponible ?? 'Offres disponibles',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: isDarkMode ? Colors.white : const Color(0xFF111827),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF3C7), // Jaune pastel
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            '${offers.length}',
+                            style: const TextStyle(
+                              color: Color(0xFFD97706), // Texte jaune foncé
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    InkWell(
+                      onTap: () {
+                        // Navigation vers toutes les offres
+                      },
+                      child: Text(
+                        'Voir tout',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF6D28D9), // Violet
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              // Badge du nombre d'offres
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
+              
+              // LISTE DES OFFRES (Verticale)
+              ListView.separated(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                itemCount: offers.length,
+                separatorBuilder: (context, index) => Divider(
+                  height: 1,
+                  thickness: 1,
+                  color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.withValues(alpha: 0.1),
+                  indent: 16,
+                  endIndent: 16,
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.orange.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '${offers.length}',
-                  style: TextStyle(
-                    color: Colors.orange.shade400,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                itemBuilder: (context, index) {
+                  return _buildCreditCardStyle(offers[index], isDarkMode, index);
+                },
               ),
+              const SizedBox(height: 8),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        SizedBox(
-          height: 220,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 24),
-            physics: const BouncingScrollPhysics(),
-            itemCount: offers.length,
-            itemBuilder: (context, index) {
-              final offer = offers[index];
-              return _buildCreditCardStyle(offer, isDarkMode, index);
-            },
+      ),
+    );
+  }
+
+  Widget _buildReferralBanner(bool isDarkMode, AppLocalizations? l10n) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () => _showReferralDialog(isDarkMode),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.card_giftcard_rounded,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Invitez un ami',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Gagnez 50 points chacun !',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              fontSize: 13,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      color: Colors.white,
+                      size: 16,
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 16),
-      ]),
+      ),
+    );
+  }
+
+  void _showReferralDialog(bool isDarkMode) {
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      showErrorSnackbar(context: context, message: 'Veuillez vous connecter pour parrainer un ami.');
+      return;
+    }
+
+    final referralService = ref.read(referralServiceProvider);
+    final code = referralService.generateReferralCode(widget.shop!.id, user.id);
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: isDarkMode ? AppColors.darkSurface : AppColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+        title: Column(
+          children: [
+            const Icon(Icons.volunteer_activism_rounded, color: Color(0xFF6366F1), size: 48),
+            const SizedBox(height: 16),
+            const Text(
+              'Votre code de parrainage',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Partagez ce code avec un ami. Il recevra 50 points de bienvenue dans ce magasin, et vous aussi !',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDarkMode ? Colors.white70 : Colors.black87,
+                height: 1.5,
+              ),
+            ),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+              decoration: BoxDecoration(
+                color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Text(
+                      code,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                        color: Color(0xFF6366F1),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Fermer', style: TextStyle(color: Colors.grey)),
+          ),
+          ElevatedButton.icon(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: code));
+              Navigator.pop(ctx);
+              showSuccessSnackbar(context: context, message: 'Code copié dans le presse-papiers !');
+            },
+            icon: const Icon(Icons.copy_rounded, size: 18),
+            label: const Text('Copier'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF6366F1),
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

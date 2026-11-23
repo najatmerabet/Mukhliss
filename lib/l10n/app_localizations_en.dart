@@ -863,5 +863,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your unique code will be available in a few moments.';
 
   @override
+  String get dateNaissance => 'Date of birth';
+
+  @override
   String get optionnel => 'optional';
 }

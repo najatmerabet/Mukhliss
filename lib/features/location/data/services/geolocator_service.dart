@@ -14,8 +14,10 @@ class GeolocationService {
     try {
       // 1. Tenter d'obtenir la position actuelle avec une précision haute
       return await Geolocator.getCurrentPosition(
-        desiredAccuracy: LocationAccuracy.high,
-        timeLimit: const Duration(seconds: 15),
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
       );
     } catch (e) {
       AppLogger.debug('Échec de la haute précision ou timeout: $e. Essai avec précision moyenne...');
@@ -23,8 +25,10 @@ class GeolocationService {
       try {
         // 2. Tenter avec une précision moyenne si la haute échoue (plus rapide en intérieur)
         return await Geolocator.getCurrentPosition(
-          desiredAccuracy: LocationAccuracy.medium,
-          timeLimit: const Duration(seconds: 10),
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.medium,
+            timeLimit: Duration(seconds: 10),
+          ),
         );
       } catch (e2) {
         AppLogger.debug('Échec de la précision moyenne: $e2. Récupération de la dernière position connue...');
@@ -62,8 +66,10 @@ class GeolocationService {
       // Obtenir une position initiale
       try {
         final initialPosition = await Geolocator.getCurrentPosition(
-          desiredAccuracy: accuracy,
-          timeLimit: const Duration(seconds: 15),
+          locationSettings: LocationSettings(
+            accuracy: accuracy,
+            timeLimit: const Duration(seconds: 15),
+          ),
         );
         _lastPosition = initialPosition;
         yield initialPosition;
@@ -122,8 +128,10 @@ class GeolocationService {
   }) async {
     try {
       return await Geolocator.getCurrentPosition(
-        desiredAccuracy: accuracy,
-        timeLimit: timeout,
+        locationSettings: LocationSettings(
+          accuracy: accuracy,
+          timeLimit: timeout,
+        ),
       );
     } catch (e) {
       AppLogger.debug('Erreur lors de l\'obtention de la position: $e');

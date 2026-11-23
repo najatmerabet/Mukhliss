@@ -148,15 +148,17 @@ Future<Map<String, dynamic>> _getClientData() async {
       return await _createUserProfile(user, prefs);
     }
 
+    final clientData = Map<String, dynamic>.from(response);
+
     // ✅ Auto-réparation : Si le profil existe mais n'a pas de code_unique
-    if (response['code_unique'] == null) {
+    if (clientData['code_unique'] == null) {
       try {
         final newCode = await _generateUniqueCodeAsync();
         await client
             .from('clients')
             .update({'code_unique': newCode})
             .eq('id', user.id);
-        response['code_unique'] = newCode;
+        clientData['code_unique'] = newCode;
         AppLogger.info(
           'Code unique auto-attribué avec succès: $newCode',
           tag: 'QRCode',
@@ -170,12 +172,12 @@ Future<Map<String, dynamic>> _getClientData() async {
     }
 
     // Profil existant trouvé, le mettre en cache
-    response['_isCached'] = false;
-    response['_isOffline'] = false;
-    response['_lastUpdate'] = DateTime.now().toIso8601String();
-    await prefs.setString(_qrCacheKey, jsonEncode(response));
+    clientData['_isCached'] = false;
+    clientData['_isOffline'] = false;
+    clientData['_lastUpdate'] = DateTime.now().toIso8601String();
+    await prefs.setString(_qrCacheKey, jsonEncode(clientData));
 
-    return response;
+    return clientData;
   } on SocketException catch (e) {
     return _handleFallbackToCache(prefs, 'Network error: ${e.message}', currentUserId: currentUserId);
   } on TimeoutException {

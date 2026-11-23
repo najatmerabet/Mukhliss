@@ -221,63 +221,20 @@ class SupabaseAuthClient implements IAuthClient {
         );
       }
 
-      // Créer ou mettre à jour le profil client avec code_unique
-      // Utilisation de upsert pour éviter les erreurs de duplication
-      try {
-        final user = response.user!;
-        final codeUnique = _generateUniqueCode();
-        final displayName = googleUser.displayName ?? '';
-        final nameParts = displayName.split(' ');
-        final firstName = nameParts.isNotEmpty ? nameParts.first : '';
-        final lastName =
-            nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
+      // Créer ou mettre à jour le profil client en préservant le code_unique existant
+      final user = response.user!;
+      final displayName = googleUser.displayName ?? '';
+      final nameParts = displayName.split(' ');
+      final firstName = nameParts.isNotEmpty ? nameParts.first : '';
+      final lastName =
+          nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
 
-        // Utiliser upsert au lieu de insert pour gérer les conflits
-        await _client.from('clients').upsert(
-          {
-            'id': user.id,
-            'email': user.email ?? googleUser.email,
-            'prenom': firstName,
-            'nom': lastName,
-            'code_unique': codeUnique,
-            'created_at': DateTime.now().toIso8601String(),
-          },
-          onConflict: 'id',
-          ignoreDuplicates: false,
-        );
-        AppLogger.info(
-            'Profil client créé/mis à jour pour Google user: ${user.email}');
-      } catch (e) {
-        AppLogger.error('Erreur création profil client Google: $e');
-        // Retry une fois avec un délai
-        try {
-          await Future.delayed(const Duration(milliseconds: 500));
-          final user = response.user!;
-          final codeUnique = _generateUniqueCode();
-          final displayName = googleUser.displayName ?? '';
-          final nameParts = displayName.split(' ');
-          final firstName = nameParts.isNotEmpty ? nameParts.first : '';
-          final lastName =
-              nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
-
-          await _client.from('clients').upsert(
-            {
-              'id': user.id,
-              'email': user.email ?? googleUser.email,
-              'prenom': firstName,
-              'nom': lastName,
-              'code_unique': codeUnique,
-              'created_at': DateTime.now().toIso8601String(),
-            },
-            onConflict: 'id',
-            ignoreDuplicates: false,
-          );
-          AppLogger.info('Profil client créé après retry pour: ${user.email}');
-        } catch (retryError) {
-          AppLogger.error('Échec définitif création profil: $retryError');
-          // Ne pas bloquer la connexion mais logger l'erreur
-        }
-      }
+      await _ensureClientProfile(
+        user: user,
+        email: user.email ?? googleUser.email,
+        firstName: firstName,
+        lastName: lastName,
+      );
 
       return Result.success(_mapToAppUser(response.user!));
     } on AuthException catch (e) {
@@ -326,56 +283,17 @@ class SupabaseAuthClient implements IAuthClient {
         );
       }
 
-      // Créer ou mettre à jour le profil client
-      // Utilisation de upsert pour éviter les erreurs de duplication
-      try {
-        final user = response.user!;
-        final codeUnique = _generateUniqueCode();
-        final firstName = credential.givenName ?? '';
-        final lastName = credential.familyName ?? '';
+      // Créer ou mettre à jour le profil client en préservant le code_unique existant
+      final user = response.user!;
+      final firstName = credential.givenName ?? '';
+      final lastName = credential.familyName ?? '';
 
-        await _client.from('clients').upsert(
-          {
-            'id': user.id,
-            'email': user.email ?? credential.email,
-            'prenom': firstName,
-            'nom': lastName,
-            'code_unique': codeUnique,
-            'created_at': DateTime.now().toIso8601String(),
-          },
-          onConflict: 'id',
-          ignoreDuplicates: false,
-        );
-        AppLogger.info(
-            'Profil client créé/mis à jour pour Apple user: ${user.email}');
-      } catch (e) {
-        AppLogger.error('Erreur création profil client Apple: $e');
-        // Retry une fois avec un délai
-        try {
-          await Future.delayed(const Duration(milliseconds: 500));
-          final user = response.user!;
-          final codeUnique = _generateUniqueCode();
-          final firstName = credential.givenName ?? '';
-          final lastName = credential.familyName ?? '';
-
-          await _client.from('clients').upsert(
-            {
-              'id': user.id,
-              'email': user.email ?? credential.email,
-              'prenom': firstName,
-              'nom': lastName,
-              'code_unique': codeUnique,
-              'created_at': DateTime.now().toIso8601String(),
-            },
-            onConflict: 'id',
-            ignoreDuplicates: false,
-          );
-          AppLogger.info(
-              'Profil client créé après retry pour Apple: ${user.email}');
-        } catch (retryError) {
-          AppLogger.error('Échec définitif création profil Apple: $retryError');
-        }
-      }
+      await _ensureClientProfile(
+        user: user,
+        email: user.email ?? credential.email,
+        firstName: firstName,
+        lastName: lastName,
+      );
 
       return Result.success(_mapToAppUser(response.user!));
     } on SignInWithAppleAuthorizationException catch (e) {
@@ -436,26 +354,15 @@ class SupabaseAuthClient implements IAuthClient {
         return Result.failure(const AuthFailure('Échec de l\'inscription'));
       }
 
-      // Créer le profil client avec code_unique
-      try {
-        // Générer un code unique (timestamp + random)
-        final codeUnique = _generateUniqueCode();
-
-        await _client.from('clients').insert({
-          'id': response.user!.id,
-          'email': email.trim(),
-          'prenom': firstName,
-          'nom': lastName,
-          'telephone': phone,
-          'adresse': address,
-          'code_unique': codeUnique,
-          'created_at': DateTime.now().toIso8601String(),
-        });
-      } catch (e) {
-        AppLogger.warning(
-          'Erreur création profil client (peut-être déjà existant): $e',
-        );
-      }
+      // Créer ou mettre à jour le profil client avec code_unique préservé
+      await _ensureClientProfile(
+        user: response.user!,
+        email: email.trim(),
+        firstName: firstName,
+        lastName: lastName,
+        phone: phone,
+        address: address,
+      );
 
       return Result.success(_mapToAppUser(response.user!));
     } on AuthException catch (e) {
@@ -594,18 +501,16 @@ class SupabaseAuthClient implements IAuthClient {
         ),
       );
 
-      // Créer ou mettre à jour le profil client avec code_unique
-      final codeUnique = _generateUniqueCode();
-      await _client.from('clients').upsert({
-        'id': currentUser.id,
-        'email': email.trim(),
-        'prenom': firstName,
-        'nom': lastName,
-        'telephone': phone,
-        'adresse': address,
-        'birthdate': birthdate,
-        'code_unique': codeUnique,
-      });
+      // Créer ou mettre à jour le profil client en préservant le code_unique existant
+      await _ensureClientProfile(
+        user: currentUser,
+        email: email.trim(),
+        firstName: firstName,
+        lastName: lastName,
+        phone: phone,
+        address: address,
+        birthdate: birthdate,
+      );
 
       return Result.success(_mapToAppUser(currentUser));
     } on AuthException catch (e) {
@@ -745,13 +650,136 @@ class SupabaseAuthClient implements IAuthClient {
     );
   }
 
-  /// Génère un code unique à 6 chiffres pour le client
-  int _generateUniqueCode() {
-    // Utiliser les derniers chiffres du timestamp + random
-    final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final random = (timestamp % 900000) + 100000; // 6 chiffres (100000-999999)
-    return random;
+  /// Génère un code unique à 6 chiffres avec Random.secure et vérifie dans Supabase
+  Future<int> _generateUniqueCodeAsync() async {
+    final random = Random.secure();
+    for (int attempt = 0; attempt < 10; attempt++) {
+      final code = 100000 + random.nextInt(900000); // 100000 à 999999
+      try {
+        final existing = await _client
+            .from('clients')
+            .select('id')
+            .eq('code_unique', code)
+            .maybeSingle();
+        if (existing == null) {
+          return code;
+        }
+      } catch (e) {
+        AppLogger.warning('Erreur vérification code unique: $e');
+        return code;
+      }
+    }
+    // Fallback: 8 chiffres si trop de collisions à 6 chiffres
+    return 10000000 + random.nextInt(90000000);
   }
+
+  /// S'assure que le profil client existe et préserve IMPÉRATIVEMENT son code_unique existant
+  Future<void> _ensureClientProfile({
+    required User user,
+    String? email,
+    String? firstName,
+    String? lastName,
+    String? phone,
+    String? address,
+    String? birthdate,
+  }) async {
+    try {
+      final userEmail = (email != null && email.isNotEmpty) ? email : (user.email ?? '');
+
+      // 1. Vérifier si le profil existe déjà
+      final existing = await _client
+          .from('clients')
+          .select('id, code_unique, prenom, nom, tel, adr, telephone, adresse')
+          .eq('id', user.id)
+          .maybeSingle();
+
+      if (existing != null) {
+        // Le profil existe déjà ! On NE TOUCHE PAS au code_unique sauf s'il est null
+        final updates = <String, dynamic>{};
+        if (existing['code_unique'] == null) {
+          updates['code_unique'] = await _generateUniqueCodeAsync();
+        }
+        if (firstName != null && firstName.isNotEmpty && (existing['prenom'] == null || existing['prenom'].toString().isEmpty)) {
+          updates['prenom'] = firstName;
+        }
+        if (lastName != null && lastName.isNotEmpty && (existing['nom'] == null || existing['nom'].toString().isEmpty)) {
+          updates['nom'] = lastName;
+        }
+        if (phone != null && phone.isNotEmpty) {
+          if (existing.containsKey('telephone') && (existing['telephone'] == null || existing['telephone'].toString().isEmpty)) {
+            updates['telephone'] = phone;
+          }
+          if (existing.containsKey('tel') && (existing['tel'] == null || existing['tel'].toString().isEmpty)) {
+            updates['tel'] = phone;
+          }
+        }
+        if (address != null && address.isNotEmpty) {
+          if (existing.containsKey('adresse') && (existing['adresse'] == null || existing['adresse'].toString().isEmpty)) {
+            updates['adresse'] = address;
+          }
+          if (existing.containsKey('adr') && (existing['adr'] == null || existing['adr'].toString().isEmpty)) {
+            updates['adr'] = address;
+          }
+        }
+        if (birthdate != null && birthdate.isNotEmpty) {
+          updates['birthdate'] = birthdate;
+        }
+
+        if (updates.isNotEmpty) {
+          updates['updated_at'] = DateTime.now().toIso8601String();
+          await _client.from('clients').update(updates).eq('id', user.id);
+          AppLogger.info('Profil client mis à jour pour: $userEmail (code_unique préservé)');
+        } else {
+          AppLogger.info('Profil client déjà complet pour: $userEmail (code_unique: ${existing['code_unique']})');
+        }
+      } else {
+        // Nouveau profil : générer un code unique vérifié
+        final codeUnique = await _generateUniqueCodeAsync();
+        final newClientData = <String, dynamic>{
+          'id': user.id,
+          'email': userEmail,
+          'prenom': firstName ?? '',
+          'nom': lastName ?? '',
+          'code_unique': codeUnique,
+          'created_at': DateTime.now().toIso8601String(),
+        };
+
+        if (phone != null && phone.isNotEmpty) {
+          newClientData['telephone'] = phone;
+          newClientData['tel'] = phone;
+        }
+        if (address != null && address.isNotEmpty) {
+          newClientData['adresse'] = address;
+          newClientData['adr'] = address;
+        }
+        if (birthdate != null && birthdate.isNotEmpty) {
+          newClientData['birthdate'] = birthdate;
+        }
+
+        try {
+          await _client.from('clients').insert(newClientData);
+          AppLogger.info('Nouveau profil client créé: $userEmail (code_unique: $codeUnique)');
+        } catch (insertError) {
+          AppLogger.warning('Insert avec colonnes étendues échoué, essai minimal: $insertError');
+          final minimalData = <String, dynamic>{
+            'id': user.id,
+            'email': userEmail,
+            'prenom': firstName ?? '',
+            'nom': lastName ?? '',
+            'code_unique': codeUnique,
+            'created_at': DateTime.now().toIso8601String(),
+          };
+          if (phone != null && phone.isNotEmpty) minimalData['telephone'] = phone;
+          if (address != null && address.isNotEmpty) minimalData['adresse'] = address;
+          await _client.from('clients').insert(minimalData);
+        }
+      }
+    } catch (e) {
+      AppLogger.error('Erreur _ensureClientProfile: $e');
+    }
+  }
+
+
 
   /// Convertit une AuthException Supabase en Failure
   Failure _mapAuthException(AuthException e) {

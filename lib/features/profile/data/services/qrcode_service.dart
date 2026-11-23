@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -147,6 +148,27 @@ Future<Map<String, dynamic>> _getClientData() async {
       return await _createUserProfile(user, prefs);
     }
 
+    // ✅ Auto-réparation : Si le profil existe mais n'a pas de code_unique
+    if (response['code_unique'] == null) {
+      try {
+        final newCode = await _generateUniqueCodeAsync();
+        await client
+            .from('clients')
+            .update({'code_unique': newCode})
+            .eq('id', user.id);
+        response['code_unique'] = newCode;
+        AppLogger.info(
+          'Code unique auto-attribué avec succès: $newCode',
+          tag: 'QRCode',
+        );
+      } catch (e) {
+        AppLogger.warning(
+          'Impossible d\'attribuer le code unique: $e',
+          tag: 'QRCode',
+        );
+      }
+    }
+
     // Profil existant trouvé, le mettre en cache
     response['_isCached'] = false;
     response['_isOffline'] = false;
@@ -177,17 +199,22 @@ Future<Map<String, dynamic>> _createUserProfile(
   SharedPreferences prefs,
 ) async {
   try {
-    // Générer un code unique aléatoire (6 chiffres)
-    final codeUnique = _generateUniqueCode();
+    // Générer un code unique aléatoire (6 chiffres vérifiés dans la base)
+    final codeUnique = await _generateUniqueCodeAsync();
     
     // Créer le profil avec les données de l'auth user
+    final phone = user.userMetadata?['tel'] ?? user.userMetadata?['telephone'] ?? user.phone ?? '';
+    final address = user.userMetadata?['adr'] ?? user.userMetadata?['adresse'] ?? user.userMetadata?['address'] ?? '';
+
     final newProfile = {
       'id': user.id,
       'email': user.email ?? '',
       'nom': user.userMetadata?['nom'] ?? user.userMetadata?['last_name'] ?? '',
       'prenom': user.userMetadata?['prenom'] ?? user.userMetadata?['first_name'] ?? '',
-      'tel': user.userMetadata?['tel'] ?? user.phone ?? '',
-      'adr': user.userMetadata?['adr'] ?? user.userMetadata?['address'] ?? '',
+      'tel': phone,
+      'telephone': phone,
+      'adr': address,
+      'adresse': address,
       'code_unique': codeUnique,
       'created_at': DateTime.now().toIso8601String(),
     };
@@ -197,8 +224,23 @@ Future<Map<String, dynamic>> _createUserProfile(
       tag: 'QRCode',
     );
 
-    // Insérer dans la base de données
-    await client.from('clients').insert(newProfile);
+    // Insérer dans la base de données (avec fallback si colonnes strictes)
+    try {
+      await client.from('clients').insert(newProfile);
+    } catch (insertError) {
+      AppLogger.warning('Insert profil étendu échoué, essai minimal: $insertError', tag: 'QRCode');
+      final minimalProfile = {
+        'id': user.id,
+        'email': user.email ?? '',
+        'nom': user.userMetadata?['nom'] ?? user.userMetadata?['last_name'] ?? '',
+        'prenom': user.userMetadata?['prenom'] ?? user.userMetadata?['first_name'] ?? '',
+        'code_unique': codeUnique,
+        'created_at': DateTime.now().toIso8601String(),
+      };
+      if (phone.toString().isNotEmpty) minimalProfile['telephone'] = phone;
+      if (address.toString().isNotEmpty) minimalProfile['adresse'] = address;
+      await client.from('clients').insert(minimalProfile);
+    }
 
     AppLogger.info(
       'Profil créé avec succès - Code unique: $codeUnique',
@@ -390,9 +432,28 @@ Future<Map<String, dynamic>> _createUserProfile(
     }
   }
 
-  int _generateUniqueCode() {
-  // Génère un nombre entre 100000 et 999999
-  final random = DateTime.now().microsecondsSinceEpoch % 900000;
-  return 100000 + random;
-}
+  /// Génère un code unique à 6 chiffres avec Random.secure et vérifie l'absence de doublon dans Supabase
+  Future<int> _generateUniqueCodeAsync() async {
+    final random = Random.secure();
+    for (int attempt = 0; attempt < 10; attempt++) {
+      final code = 100000 + random.nextInt(900000); // 100000 à 999999
+      try {
+        final existing = await client
+            .from('clients')
+            .select('id')
+            .eq('code_unique', code)
+            .maybeSingle();
+        if (existing == null) {
+          return code;
+        }
+      } catch (e) {
+        AppLogger.warning('Erreur vérification code unique: $e', tag: 'QRCode');
+        return code;
+      }
+    }
+    // Fallback: 8 chiffres si trop de collisions à 6 chiffres
+    return 10000000 + random.nextInt(90000000);
+  }
+
+
 }

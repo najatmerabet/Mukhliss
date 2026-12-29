@@ -8,7 +8,6 @@ import 'package:mukhliss/core/providers/theme_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mukhliss/core/widgets/Appbar/app_bar_types.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 
 class QRCodeScreen extends ConsumerStatefulWidget {
   const QRCodeScreen({super.key});
@@ -23,6 +22,8 @@ class _QRCodeScreenState extends ConsumerState<QRCodeScreen> {
   late Future<Map<String, dynamic>> _userDataFuture;
   bool _isOnline = true;
   bool _isRefreshing = false;
+  bool _hasLoadedData = false;
+  int? _lastUserCode;
   StreamSubscription<ConnectivityResult>? _connectivitySubscription;
   Timer? _refreshTimer;
 
@@ -38,6 +39,8 @@ class _QRCodeScreenState extends ConsumerState<QRCodeScreen> {
     try {
       final qrData = await _qrcodeService.getQRDataString();
       int? userCode = await _qrcodeService.getCurrentUserCode();
+      _hasLoadedData = qrData.isNotEmpty;
+      _lastUserCode = userCode;
 
       return {'qrData': qrData, 'userCode': userCode, 'error': null};
     } catch (e) {
@@ -61,7 +64,7 @@ class _QRCodeScreenState extends ConsumerState<QRCodeScreen> {
               _isOnline = newOnlineStatus;
             });
 
-            if (_isOnline && !_isRefreshing) {
+            if (_isOnline && !_isRefreshing && !_hasLoadedData) {
               _refreshData();
             }
           }
@@ -76,17 +79,22 @@ class _QRCodeScreenState extends ConsumerState<QRCodeScreen> {
   }
 
   void _startAutoRefresh() {
-    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (timer) {
-      if (_isOnline && !_isRefreshing && mounted) {
-        _refreshData();
+    // Recharger uniquement si le QR ou le code unique à 6 chiffres manque encore,
+    // afin de ne jamais faire disparaître ou clignoter le QR code pendant le scan.
+    _refreshTimer = Timer.periodic(const Duration(seconds: 15), (timer) {
+      if (_isOnline &&
+          !_isRefreshing &&
+          mounted &&
+          (!_hasLoadedData || _lastUserCode == null)) {
+        _refreshData(silent: _hasLoadedData);
       }
     });
   }
 
-  void _refreshData() {
+  void _refreshData({bool silent = false}) {
     if (mounted && !_isRefreshing) {
       setState(() {
-        _isRefreshing = true;
+        _isRefreshing = !silent;
         _userDataFuture = _loadUserData();
       });
 
@@ -124,15 +132,92 @@ class _QRCodeScreenState extends ConsumerState<QRCodeScreen> {
     super.dispose();
   }
 
+Widget _buildQrCodeWidget(String qrData, double size) {
+  return QrcodeService.buildHighContrastQrView(data: qrData, size: size);
+}
+
+String _getEnlargeLabel(BuildContext context) {
+  switch (Localizations.localeOf(context).languageCode) {
+    case 'ar':
+      return 'تكبير';
+    case 'en':
+      return 'Enlarge';
+    default:
+      return 'Agrandir';
+  }
+}
+
+void _showFullscreenQrDialog(String qrData, int? userCode) {
+  final screenSize = MediaQuery.of(context).size;
+  final largeQrSize =
+      (screenSize.shortestSide * 0.82).clamp(240.0, 360.0);
+
+  showDialog(
+    context: context,
+    barrierColor: Colors.black87,
+    builder: (dialogContext) => Dialog(
+      backgroundColor: Colors.white,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const SizedBox(width: 40),
+                const Text(
+                  'QR Code',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  icon: const Icon(Icons.close, color: Colors.black87),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: _buildQrCodeWidget(qrData, largeQrSize),
+            ),
+            if (userCode != null) ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: _buildDigitBoxes(
+                  userCode.toString().padLeft(6, '0'),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 Widget _buildUnifiedIdentificationCard(String qrData, int? userCode) {
   final themeMode = ref.watch(themeProvider);
   final isDarkmode = themeMode == AppThemeMode.dark;
-  
+  final screenWidth = MediaQuery.of(context).size.width;
+  final qrContainerSize = (screenWidth * 0.72).clamp(220.0, 310.0);
+
   return Container(
     width: double.infinity,
-    padding: const EdgeInsets.all(28),
+    padding: const EdgeInsets.all(24),
     decoration: BoxDecoration(
-      color: isDarkmode ? Color(0xFF0A0E27) : Colors.white,
+      color: isDarkmode ? const Color(0xFF0A0E27) : Colors.white,
       borderRadius: BorderRadius.circular(24),
       boxShadow: [
         BoxShadow(
@@ -144,44 +229,69 @@ Widget _buildUnifiedIdentificationCard(String qrData, int? userCode) {
     ),
     child: Column(
       children: [
-        // Section QR Code
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          width: MediaQuery.of(context).size.width * 0.65,
-          height: MediaQuery.of(context).size.width * 0.65,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: _isRefreshing
-                  ? AppColors.primary.withValues(alpha: 0.5)
-                  : AppColors.primary,
-              width: 2,
-            ),
-          ),
-          child: _isRefreshing
-              ? const Center(
-                  child: CircularProgressIndicator(
-                    color: AppColors.primary,
-                  ),
-                )
-              : QrImageView(
-                  data: qrData,
-                  version: QrVersions.auto,
-                  size: MediaQuery.of(context).size.width * 0.6,
-                  backgroundColor: Colors.white,
-                  eyeStyle: const QrEyeStyle(
-                    eyeShape: QrEyeShape.square,
-                    color: Colors.blue,
-                  ),
-                  dataModuleStyle: const QrDataModuleStyle(
-                    dataModuleShape: QrDataModuleShape.square,
-                    color: Colors.black,
-                  ),
+        // Section QR Code haute lisibilité (noir pur sur blanc pur + large quiet zone)
+        GestureDetector(
+          onTap: () => _showFullscreenQrDialog(qrData, userCode),
+          child: Container(
+            width: qrContainerSize,
+            height: qrContainerSize,
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: AppColors.primary.withValues(alpha: 0.25),
+                width: 1.5,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
+              ],
+            ),
+            child: _isRefreshing && !_hasLoadedData
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primary,
+                    ),
+                  )
+                : Center(
+                    child: _buildQrCodeWidget(qrData, qrContainerSize - 16),
+                  ),
+          ),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: () => _showFullscreenQrDialog(qrData, userCode),
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.zoom_out_map_rounded,
+                  size: 16,
+                  color: isDarkmode ? Colors.white70 : AppColors.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  _getEnlargeLabel(context),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDarkmode ? Colors.white70 : AppColors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        const SizedBox(height: 16),
 
         // Section Code Unique
         if (userCode != null) ...[

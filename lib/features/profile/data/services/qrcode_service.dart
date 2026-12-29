@@ -10,7 +10,12 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:mukhliss/core/logger/app_logger.dart';
 
 class QrcodeService {
-  final SupabaseClient client = Supabase.instance.client;
+  final SupabaseClient? _client;
+
+  QrcodeService({SupabaseClient? client}) : _client = client;
+
+  SupabaseClient get client => _client ?? Supabase.instance.client;
+
   static const String _qrCacheKey = 'cached_qr_data';
   static const String _lastUserIdKey = 'last_user_id';
   final Connectivity _connectivity = Connectivity();
@@ -314,43 +319,56 @@ Future<Map<String, dynamic>> _createUserProfile(
     throw Exception('$error and no cached data available');
   }
 
-  // Créer un QR code sécurisé et anonymisé pour le client (Conforme Loi 09-08 / RGPD)
-  String _getQrCodeData(Map<String, dynamic> clientData) {
-    final secureData = {
-      'user_id': clientData['id'],
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-      'is_cached': clientData['_isCached'] ?? false,
-      'is_offline': clientData['_isOffline'] ?? false,
-      'version': '2.0',
-    };
-    return jsonEncode(secureData);
+  // Créer un QR code ultra-compact et anonymisé (UUID seul = 36 car. -> gros carrés faciles à scanner, conforme Loi 09-08 / RGPD)
+  // 100% compatible avec le scanner MukhlissMerchant (v1.0.16+) et 0 donnée personnelle exposée.
+  static String buildQrPayload(Map<String, dynamic> clientData) {
+    final userId = clientData['id']?.toString().trim() ?? '';
+    return userId;
+  }
+
+  String _getQrCodeData(Map<String, dynamic> clientData) =>
+      buildQrPayload(clientData);
+
+  /// Widget QR code haute lisibilité (contraste noir pur sur blanc pur + quiet zone)
+  /// partagé entre le service et l'écran QR.
+  static QrImageView buildHighContrastQrView({
+    required String data,
+    required double size,
+  }) {
+    return QrImageView(
+      data: data,
+      version: QrVersions.auto,
+      errorCorrectionLevel: QrErrorCorrectLevel.M,
+      padding: const EdgeInsets.all(14),
+      gapless: true,
+      size: size,
+      backgroundColor: Colors.white,
+      eyeStyle: const QrEyeStyle(
+        eyeShape: QrEyeShape.square,
+        color: Colors.black,
+      ),
+      dataModuleStyle: const QrDataModuleStyle(
+        dataModuleShape: QrDataModuleShape.square,
+        color: Colors.black,
+      ),
+    );
   }
 
   Future<Widget> generateUserQR() async {
     try {
       final userData = await _getClientData();
       final qrData = _getQrCodeData(userData);
+      if (qrData.isEmpty) {
+        throw Exception('User ID missing');
+      }
 
       return Container(
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          children: [
-            QrImageView(
-              data: qrData,
-              version: QrVersions.auto,
-              size: 250.0,
-              backgroundColor: Colors.white,
-              eyeStyle: const QrEyeStyle(
-                eyeShape: QrEyeShape.square,
-                color: Colors.blue,
-              ),
-              dataModuleStyle: const QrDataModuleStyle(
-                dataModuleShape: QrDataModuleShape.square,
-                color: Colors.black,
-              ),
-            ),
-          ],
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
         ),
+        child: buildHighContrastQrView(data: qrData, size: 260.0),
       );
     } catch (e) {
       return _buildErrorWidget(e.toString());
@@ -389,7 +407,11 @@ Future<Map<String, dynamic>> _createUserProfile(
   Future<String> getQRDataString() async {
     try {
       final userData = await _getClientData();
-      return _getQrCodeData(userData);
+      final qrData = _getQrCodeData(userData);
+      if (qrData.isEmpty) {
+        throw Exception('User ID missing');
+      }
+      return qrData;
     } catch (e) {
       throw Exception('Failed to get QR data: $e');
     }

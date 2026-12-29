@@ -16,8 +16,9 @@ import 'package:mukhliss/core/utils/snackbar_helper.dart';
 
 import 'package:mukhliss/core/core.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:mukhliss/features/referrals/providers/referral_provider.dart';
+// [PARRAINAGE DÉSACTIVÉ]
+// import 'package:supabase_flutter/supabase_flutter.dart';
+// import 'package:mukhliss/features/referrals/providers/referral_provider.dart';
 
 class OtpVerificationPage extends ConsumerStatefulWidget {
   final String email;
@@ -217,19 +218,20 @@ class _OtpVerificationPageState extends ConsumerState<OtpVerificationPage>
 
             signupResult.when(
               success: (_) async {
-                final user = Supabase.instance.client.auth.currentUser;
-                final referralCode = args['referralCode'];
-                if (user != null && referralCode != null && referralCode.toString().isNotEmpty) {
-                  try {
-                    final referralService = ref.read(referralServiceProvider);
-                    await referralService.registerReferral(
-                      referralCode: referralCode.toString(),
-                      referredId: user.id,
-                    );
-                  } catch (e) {
-                    AppLogger.error('Erreur parrainage', tag: 'Signup', error: e);
-                  }
-                }
+                // [PARRAINAGE DÉSACTIVÉ]
+                // final user = Supabase.instance.client.auth.currentUser;
+                // final referralCode = args['referralCode'];
+                // if (user != null && referralCode != null && referralCode.toString().isNotEmpty) {
+                //   try {
+                //     final referralService = ref.read(referralServiceProvider);
+                //     await referralService.registerReferral(
+                //       referralCode: referralCode.toString(),
+                //       referredId: user.id,
+                //     );
+                //   } catch (e) {
+                //     AppLogger.error('Erreur parrainage', tag: 'Signup', error: e);
+                //   }
+                // }
                 
                 final birthdate = args['birthdate']?.toString();
                 if (birthdate != null && birthdate.isNotEmpty) {

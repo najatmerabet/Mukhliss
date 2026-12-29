@@ -41,7 +41,8 @@ class _SignupPageState extends ConsumerState<SignupPage>
   final _phoneController = TextEditingController();
   final _addressController = TextEditingController();
   final _birthdateController = TextEditingController();
-  final _referralCodeController = TextEditingController();
+  // [PARRAINAGE DÉSACTIVÉ]
+  // final _referralCodeController = TextEditingController();
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -107,7 +108,8 @@ class _SignupPageState extends ConsumerState<SignupPage>
     _phoneController.dispose();
     _addressController.dispose();
     _birthdateController.dispose();
-    _referralCodeController.dispose();
+    // [PARRAINAGE DÉSACTIVÉ]
+    // _referralCodeController.dispose();
     super.dispose();
   }
 
@@ -139,7 +141,8 @@ class _SignupPageState extends ConsumerState<SignupPage>
                 'phone': _phoneController.text.trim(),
                 'address': _addressController.text.trim(),
                 'birthdate': _birthdateController.text.trim(),
-                'referralCode': _referralCodeController.text.trim(),
+                // [PARRAINAGE DÉSACTIVÉ]
+                // 'referralCode': _referralCodeController.text.trim(),
               },
             );
           }
@@ -402,15 +405,16 @@ class _SignupPageState extends ConsumerState<SignupPage>
 
           const SizedBox(height: 24),
 
-          // Code de parrainage (Optionnel)
-          AppFormFields.buildModernTextField(
-            context: context,
-            controller: _referralCodeController,
-            label: 'Code de parrainage (Optionnel)',
-            icon: Icons.card_giftcard_rounded,
-          ),
-
-          const SizedBox(height: 24),
+          // [PARRAINAGE DÉSACTIVÉ]
+          // // Code de parrainage (Optionnel)
+          // AppFormFields.buildModernTextField(
+          //   context: context,
+          //   controller: _referralCodeController,
+          //   label: 'Code de parrainage (Optionnel)',
+          //   icon: Icons.card_giftcard_rounded,
+          // ),
+          //
+          // const SizedBox(height: 24),
 
           // Password
           AppFormFields.buildModernPasswordField(

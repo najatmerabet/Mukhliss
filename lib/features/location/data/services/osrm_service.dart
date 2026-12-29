@@ -1,15 +1,23 @@
-import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
-import 'package:flutter/foundation.dart'; // For debugPrint
 
 enum TransportMode { driving, walking, cycling }
 
 class OSRMRoutingService {
+  /// Nouvelle URL officielle HeiGIT OpenRouteService (api.openrouteservice.org a été arrêtée le 24/11/2026)
   static const String _baseUrl =
-      'https://api.openrouteservice.org/v2/directions';
+      'https://api.heigit.org/openrouteservice/v2/directions';
+  static const String _osrmFallbackBaseUrl =
+      'https://router.project-osrm.org/route/v1';
   static const String _apiKey =
-      'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjFhM2EwYmZjNTJlMjI1MmU0ZTU0OWViNzJhNjY0OWU2MGVlMTI1YjE4YzEzMWJjOTZlOTgwM2I2IiwiaCI6Im11cm11cjY0In0='; 
+      'eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjFhM2EwYmZjNTJlMjI1MmU0ZTU0OWViNzJhNjY0OWU2MGVlMTI1YjE4YzEzMWJjOTZlOTgwM2I2IiwiaCI6Im11cm11cjY0In0=';
+
+  final http.Client _httpClient;
+
+  OSRMRoutingService({http.Client? httpClient})
+      : _httpClient = httpClient ?? http.Client();
 
   String _getModeString(TransportMode mode) {
     switch (mode) {
@@ -22,35 +30,57 @@ class OSRMRoutingService {
     }
   }
 
-  // URL de base pour OSRM (serveur public)
+  String _getOsrmProfile(TransportMode mode) {
+    switch (mode) {
+      case TransportMode.driving:
+        return 'driving';
+      case TransportMode.walking:
+        return 'foot';
+      case TransportMode.cycling:
+        return 'bicycle';
+    }
+  }
 
-  /// Obtient les coordonnées d'un itinéraire entre deux points
-  /// [start] : Point de départ (LatLng)
-  /// [end] : Point d'arrivée (LatLng)
-  /// Retourne une liste de LatLng représentant l'itinéraire
+  bool _areCoordinatesValid(LatLng start, LatLng end) {
+    final coords = [start.latitude, start.longitude, end.latitude, end.longitude];
+    if (coords.any((v) => v.isNaN || v.isInfinite)) return false;
+    if (start.latitude == 0.0 && start.longitude == 0.0) return false;
+    if (end.latitude == 0.0 && end.longitude == 0.0) return false;
+    return true;
+  }
+
+  /// Obtient les coordonnées d'un itinéraire entre deux points.
   Future<List<LatLng>> getRouteCoordinates(
     LatLng start,
     LatLng end,
     TransportMode mode,
   ) async {
-    try {
-      final response = await _makeOpenRouteRequest(start, end, mode);
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final geometry = data['routes'][0]['geometry'];
-        return _decodePolyline(geometry);
-      } else {
-        debugPrint('Error ${response.statusCode}: ${response.body}');
-        return [];
-      }
-    } catch (e) {
-      debugPrint('Error in getRouteCoordinates: $e');
-      return [];
-    }
+    final info = await getRouteInfo(start, end, mode);
+    return (info?['polyline'] as List<LatLng>?) ?? [];
   }
 
+  /// Obtient les détails complets d'un itinéraire (distance, durée, polyline).
+  /// Utilise HeiGIT OpenRouteService en priorité, puis bascule sur OSRM en secours.
   Future<Map<String, dynamic>?> getRouteInfo(
+    LatLng start,
+    LatLng end,
+    TransportMode mode,
+  ) async {
+    if (!_areCoordinatesValid(start, end)) {
+      debugPrint('[Routing] Invalid coordinates: start=$start, end=$end');
+      return null;
+    }
+
+    final orsRoute = await _fetchOpenRouteServiceInfo(start, end, mode);
+    if (orsRoute != null) {
+      return orsRoute;
+    }
+
+    debugPrint('[Routing] ORS failed, trying OSRM fallback...');
+    return await _fetchOsrmFallbackInfo(start, end, mode);
+  }
+
+  Future<Map<String, dynamic>?> _fetchOpenRouteServiceInfo(
     LatLng start,
     LatLng end,
     TransportMode mode,
@@ -60,18 +90,83 @@ class OSRMRoutingService {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
-        final route = data['routes'][0];
+        final routes = data['routes'] as List?;
+        if (routes == null || routes.isEmpty) return null;
+
+        final route = routes[0];
+        final geometry = route['geometry'] as String?;
+        if (geometry == null || geometry.isEmpty) return null;
+
+        final points = _decodePolyline(geometry);
+        if (points.isEmpty) return null;
+
         return {
-          'distance': route['summary']['distance']?.toDouble() ?? 0.0,
-          'duration': route['summary']['duration']?.toDouble() ?? 0.0,
-          'polyline': _decodePolyline(route['geometry']),
+          'distance': (route['summary']?['distance'] as num?)?.toDouble() ?? 0.0,
+          'duration': (route['summary']?['duration'] as num?)?.toDouble() ?? 0.0,
+          'polyline': points,
         };
       } else {
-        debugPrint('Error ${response.statusCode}: ${response.body}');
+        debugPrint('[ORS] Error ${response.statusCode}: ${response.body}');
         return null;
       }
     } catch (e) {
-      debugPrint('Error in getRouteInfo: $e');
+      debugPrint('[ORS] Error in getRouteInfo: $e');
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _fetchOsrmFallbackInfo(
+    LatLng start,
+    LatLng end,
+    TransportMode mode,
+  ) async {
+    try {
+      final profile = _getOsrmProfile(mode);
+      final coords =
+          '${start.longitude},${start.latitude};${end.longitude},${end.latitude}';
+      final url =
+          '$_osrmFallbackBaseUrl/$profile/$coords?overview=full&geometries=polyline';
+
+      final response = await _httpClient
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['code'] != 'Ok') return null;
+
+        final routes = data['routes'] as List?;
+        if (routes == null || routes.isEmpty) return null;
+
+        final route = routes[0];
+        final geometry = route['geometry'] as String?;
+        if (geometry == null || geometry.isEmpty) return null;
+
+        final points = _decodePolyline(geometry);
+        if (points.isEmpty) return null;
+
+        final distance = (route['distance'] as num?)?.toDouble() ?? 0.0;
+        double duration = (route['duration'] as num?)?.toDouble() ?? 0.0;
+
+        // Le serveur public OSRM estime parfois une durée voiture pour tous les profils :
+        // ajuster la durée de secours selon une vitesse réaliste à pied / à vélo.
+        if (mode == TransportMode.walking && distance > 0) {
+          duration = distance / 1.39; // ~5 km/h
+        } else if (mode == TransportMode.cycling && distance > 0) {
+          duration = distance / 4.17; // ~15 km/h
+        }
+
+        return {
+          'distance': distance,
+          'duration': duration,
+          'polyline': points,
+        };
+      } else {
+        debugPrint('[OSRM Fallback] Error ${response.statusCode}: ${response.body}');
+        return null;
+      }
+    } catch (e) {
+      debugPrint('[OSRM Fallback] Error: $e');
       return null;
     }
   }
@@ -87,7 +182,7 @@ class OSRMRoutingService {
     debugPrint('[ORS] From: ${start.latitude},${start.longitude}');
     debugPrint('[ORS] To: ${end.latitude},${end.longitude}');
     final url = '$_baseUrl/$modeStr/json';
-    final response = await http
+    final response = await _httpClient
         .post(
           Uri.parse(url),
           headers: {
@@ -99,17 +194,14 @@ class OSRMRoutingService {
             'coordinates': [
               [start.longitude, start.latitude],
               [end.longitude, end.latitude],
-              
             ],
             'instructions': false,
             'geometry': true,
           }),
         )
         .timeout(const Duration(seconds: 15));
-   debugPrint('url========== : $url');
-    debugPrint('[ORS] Response status: ${response.statusCode}');
-    debugPrint('[ORS] Response body: ${response.body}');
 
+    debugPrint('[ORS] Response status: ${response.statusCode}');
     return response;
   }
 
@@ -143,29 +235,13 @@ class OSRMRoutingService {
     return points;
   }
 
- Future<List<LatLng>> getRouteSteps(
-  LatLng start,
-  LatLng end,
-  TransportMode mode,
-) async {
-  try {
-    // ✅ Utilise le même POST ORS que getRouteCoordinates
-    final response = await _makeOpenRouteRequest(start, end, mode);
-
-    if (response.statusCode == 200) {
-      final data = json.decode(response.body);
-      final route = data['routes'][0];
-      // ORS retourne la géométrie encodée, on la décode directement
-      return _decodePolyline(route['geometry']);
-    } else {
-      debugPrint('Error getRouteSteps ${response.statusCode}: ${response.body}');
-      return [];
-    }
-  } catch (e) {
-    debugPrint('Error getting route steps: $e');
-    return [];
+  Future<List<LatLng>> getRouteSteps(
+    LatLng start,
+    LatLng end,
+    TransportMode mode,
+  ) async {
+    return getRouteCoordinates(start, end, mode);
   }
-}
 
   /// Formate la distance en texte lisible
   String formatDistance(double distanceInMeters) {

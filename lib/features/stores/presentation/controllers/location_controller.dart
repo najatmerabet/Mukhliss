@@ -231,6 +231,11 @@ class LocationController {
       maxLng = maxLng > point.longitude ? maxLng : point.longitude;
     }
 
+    if (minLat == maxLat && minLng == maxLng) {
+      mapController.move(points.first, 17.0);
+      return;
+    }
+
     final bounds = LatLngBounds.fromPoints(points);
 
     mapController.fitCamera(

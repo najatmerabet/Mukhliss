@@ -11,6 +11,7 @@ import 'package:mukhliss/core/providers/theme_provider.dart';
 import 'package:mukhliss/core/theme/app_theme.dart';
 import 'package:mukhliss/core/utils/map_layer_utils.dart';
 import 'package:mukhliss/core/widgets/buttons/buildmaplayerbutton.dart';
+import 'package:mukhliss/features/location/data/services/external_maps_service.dart';
 import 'package:mukhliss/features/stores/stores.dart';
 import 'package:mukhliss/l10n/app_localizations.dart';
 import '../widgets/location_widgets.dart';
@@ -642,13 +643,30 @@ class _LocationScreenState extends ConsumerState<LocationScreen>
     });
   }
 
-  void _onInitiateRouting(StoreEntity shop) {
-    initiateRouting(shop, _currentPosition, (points, info) {
-      updateRoute(points);
-      setRouteInfo(info);
-      fitMapToRoute(points, _mapController);
-      showRouteSheet();
-    }, (error) => showErrorSnackbar(error, Colors.red));
+  Future<void> _onInitiateRouting(StoreEntity shop) async {
+    if (!ExternalMapsService.hasValidCoordinates(
+      shop.latitude,
+      shop.longitude,
+    )) {
+      showErrorSnackbar(
+        'Localisation du magasin non disponible',
+        Colors.red.shade700,
+      );
+      return;
+    }
+
+    final launched = await ExternalMapsService.openDirections(
+      latitude: shop.latitude,
+      longitude: shop.longitude,
+      label: shop.name,
+    );
+
+    if (!launched && mounted) {
+      showErrorSnackbar(
+        'Impossible d\'ouvrir Google Maps ou l\'application de navigation',
+        Colors.red.shade700,
+      );
+    }
   }
 
   void _onStopNavigation() {

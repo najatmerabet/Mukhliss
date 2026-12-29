@@ -4,10 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:mukhliss/l10n/app_localizations.dart';
 import 'package:mukhliss/features/rewards/rewards.dart';
-import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:mukhliss/features/referrals/providers/referral_provider.dart';
-import 'package:mukhliss/core/utils/snackbar_helper.dart';
+// [PARRAINAGE DÉSACTIVÉ]
+// import 'package:flutter/services.dart';
+// import 'package:supabase_flutter/supabase_flutter.dart';
+// import 'package:mukhliss/features/referrals/providers/referral_provider.dart';
+// import 'package:mukhliss/core/utils/snackbar_helper.dart';
 
 import 'package:mukhliss/features/stores/domain/entities/category_entity.dart';
 import 'package:mukhliss/features/stores/domain/entities/store_entity.dart';
@@ -509,8 +510,9 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
                             : _buildOffersList(rewards, isDarkMode, l10n),
               ),
               const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              _buildReferralBanner(isDarkMode, l10n),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
+              // [PARRAINAGE DÉSACTIVÉ]
+              // _buildReferralBanner(isDarkMode, l10n),
+              // const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
               // Boutons d'action
               SliverToBoxAdapter(
@@ -550,7 +552,8 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
                           ),
                         ),
                       ),
-                      if (widget.currentPosition != null) ...[
+                      if (widget.shop!.latitude != 0.0 ||
+                          widget.shop!.longitude != 0.0) ...[
                         const SizedBox(width: 16),
                         Expanded(
                           child: AnimatedContainer(
@@ -1101,175 +1104,176 @@ class _ShopDetailsBottomSheetState extends ConsumerState<ShopDetailsBottomSheet>
     );
   }
 
-  Widget _buildReferralBanner(bool isDarkMode, AppLocalizations? l10n) {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(20),
-              onTap: () => _showReferralDialog(isDarkMode),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.card_giftcard_rounded,
-                        color: Colors.white,
-                        size: 24,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Invitez un ami',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Gagnez 50 points chacun !',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      color: Colors.white,
-                      size: 16,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showReferralDialog(bool isDarkMode) {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      showErrorSnackbar(context: context, message: 'Veuillez vous connecter pour parrainer un ami.');
-      return;
-    }
-
-    final referralService = ref.read(referralServiceProvider);
-    final code = referralService.generateReferralCode(widget.shop!.id, user.id);
-
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: isDarkMode ? AppColors.darkSurface : AppColors.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Column(
-          children: [
-            const Icon(Icons.volunteer_activism_rounded, color: Color(0xFF6366F1), size: 48),
-            const SizedBox(height: 16),
-            const Text(
-              'Votre code de parrainage',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 20,
-              ),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Partagez ce code avec un ami. Il recevra 50 points de bienvenue dans ce magasin, et vous aussi !',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDarkMode ? Colors.white70 : Colors.black87,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-              decoration: BoxDecoration(
-                color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: Text(
-                      code,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1.2,
-                        color: Color(0xFF6366F1),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Fermer', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton.icon(
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: code));
-              Navigator.pop(ctx);
-              showSuccessSnackbar(context: context, message: 'Code copié dans le presse-papiers !');
-            },
-            icon: const Icon(Icons.copy_rounded, size: 18),
-            label: const Text('Copier'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  // [PARRAINAGE DÉSACTIVÉ]
+  // Widget _buildReferralBanner(bool isDarkMode, AppLocalizations? l10n) {
+  //   return SliverToBoxAdapter(
+  //     child: Padding(
+  //       padding: const EdgeInsets.symmetric(horizontal: 24),
+  //       child: Container(
+  //         decoration: BoxDecoration(
+  //           gradient: const LinearGradient(
+  //             colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+  //             begin: Alignment.topLeft,
+  //             end: Alignment.bottomRight,
+  //           ),
+  //           borderRadius: BorderRadius.circular(20),
+  //           boxShadow: [
+  //             BoxShadow(
+  //               color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+  //               blurRadius: 12,
+  //               offset: const Offset(0, 4),
+  //             ),
+  //           ],
+  //         ),
+  //         child: Material(
+  //           color: Colors.transparent,
+  //           child: InkWell(
+  //             borderRadius: BorderRadius.circular(20),
+  //             onTap: () => _showReferralDialog(isDarkMode),
+  //             child: Padding(
+  //               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
+  //               child: Row(
+  //                 children: [
+  //                   Container(
+  //                     padding: const EdgeInsets.all(10),
+  //                     decoration: BoxDecoration(
+  //                       color: Colors.white.withValues(alpha: 0.2),
+  //                       shape: BoxShape.circle,
+  //                     ),
+  //                     child: const Icon(
+  //                       Icons.card_giftcard_rounded,
+  //                       color: Colors.white,
+  //                       size: 24,
+  //                     ),
+  //                   ),
+  //                   const SizedBox(width: 16),
+  //                   Expanded(
+  //                     child: Column(
+  //                       crossAxisAlignment: CrossAxisAlignment.start,
+  //                       children: [
+  //                         const Text(
+  //                           'Invitez un ami',
+  //                           style: TextStyle(
+  //                             color: Colors.white,
+  //                             fontSize: 16,
+  //                             fontWeight: FontWeight.bold,
+  //                           ),
+  //                         ),
+  //                         const SizedBox(height: 4),
+  //                         Text(
+  //                           'Gagnez 50 points chacun !',
+  //                           style: TextStyle(
+  //                             color: Colors.white.withValues(alpha: 0.9),
+  //                             fontSize: 13,
+  //                           ),
+  //                         ),
+  //                       ],
+  //                     ),
+  //                   ),
+  //                   const Icon(
+  //                     Icons.arrow_forward_ios_rounded,
+  //                     color: Colors.white,
+  //                     size: 16,
+  //                   ),
+  //                 ],
+  //               ),
+  //             ),
+  //           ),
+  //         ),
+  //       ),
+  //     ),
+  //   );
+  // }
+  //
+  // void _showReferralDialog(bool isDarkMode) {
+  //   final user = Supabase.instance.client.auth.currentUser;
+  //   if (user == null) {
+  //     showErrorSnackbar(context: context, message: 'Veuillez vous connecter pour parrainer un ami.');
+  //     return;
+  //   }
+  //
+  //   final referralService = ref.read(referralServiceProvider);
+  //   final code = referralService.generateReferralCode(widget.shop!.id, user.id);
+  //
+  //   showDialog(
+  //     context: context,
+  //     builder: (ctx) => AlertDialog(
+  //       backgroundColor: isDarkMode ? AppColors.darkSurface : AppColors.surface,
+  //       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+  //       title: Column(
+  //         children: [
+  //           const Icon(Icons.volunteer_activism_rounded, color: Color(0xFF6366F1), size: 48),
+  //           const SizedBox(height: 16),
+  //           const Text(
+  //             'Votre code de parrainage',
+  //             textAlign: TextAlign.center,
+  //             style: TextStyle(
+  //               fontWeight: FontWeight.bold,
+  //               fontSize: 20,
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       content: Column(
+  //         mainAxisSize: MainAxisSize.min,
+  //         children: [
+  //           Text(
+  //             'Partagez ce code avec un ami. Il recevra 50 points de bienvenue dans ce magasin, et vous aussi !',
+  //             textAlign: TextAlign.center,
+  //             style: TextStyle(
+  //               color: isDarkMode ? Colors.white70 : Colors.black87,
+  //               height: 1.5,
+  //             ),
+  //           ),
+  //           const SizedBox(height: 24),
+  //           Container(
+  //             padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
+  //             decoration: BoxDecoration(
+  //               color: isDarkMode ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
+  //               borderRadius: BorderRadius.circular(16),
+  //               border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+  //             ),
+  //             child: Row(
+  //               mainAxisAlignment: MainAxisAlignment.center,
+  //               children: [
+  //                 Expanded(
+  //                   child: Text(
+  //                     code,
+  //                     textAlign: TextAlign.center,
+  //                     style: const TextStyle(
+  //                       fontSize: 14,
+  //                       fontWeight: FontWeight.bold,
+  //                       letterSpacing: 1.2,
+  //                       color: Color(0xFF6366F1),
+  //                     ),
+  //                   ),
+  //                 ),
+  //               ],
+  //             ),
+  //           ),
+  //         ],
+  //       ),
+  //       actions: [
+  //         TextButton(
+  //           onPressed: () => Navigator.pop(ctx),
+  //           child: const Text('Fermer', style: TextStyle(color: Colors.grey)),
+  //         ),
+  //         ElevatedButton.icon(
+  //           onPressed: () {
+  //             Clipboard.setData(ClipboardData(text: code));
+  //             Navigator.pop(ctx);
+  //             showSuccessSnackbar(context: context, message: 'Code copié dans le presse-papiers !');
+  //           },
+  //           icon: const Icon(Icons.copy_rounded, size: 18),
+  //           label: const Text('Copier'),
+  //           style: ElevatedButton.styleFrom(
+  //             backgroundColor: const Color(0xFF6366F1),
+  //             foregroundColor: Colors.white,
+  //             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  //           ),
+  //         ),
+  //       ],
+  //     ),
+  //   );
+  // }
 }

@@ -1,4 +1,3 @@
-
 library;
 
 import 'dart:async';
@@ -24,8 +23,8 @@ mixin ConnectivityMixin<T extends StatefulWidget> on State<T> {
   bool hasConnection = true;
   String? _currentUserId;
   StreamSubscription<ConnectivityResult>? connectivitySubscription;
-  
- void initializeUserId(WidgetRef ref) {
+
+  void initializeUserId(WidgetRef ref) {
     final authClient = ref.read(authClientProvider);
     final currentUser = authClient.currentUser;
     if (currentUser != null) {
@@ -33,11 +32,11 @@ mixin ConnectivityMixin<T extends StatefulWidget> on State<T> {
       debugPrint('📍 LocationScreen - UserId initialisé: $_currentUserId');
     }
   }
- 
- void checkUserChange(WidgetRef ref, VoidCallback onUserChanged) {
+
+  void checkUserChange(WidgetRef ref, VoidCallback onUserChanged) {
     final authClient = ref.read(authClientProvider);
     final currentUser = authClient.currentUser;
-    
+
     if (currentUser != null && currentUser.id != _currentUserId) {
       debugPrint('🔄 LocationScreen - Changement d\'utilisateur détecté!');
       debugPrint('   Ancien: $_currentUserId');
@@ -46,9 +45,11 @@ mixin ConnectivityMixin<T extends StatefulWidget> on State<T> {
       onUserChanged();
     }
   }
+
   void resetUserId() {
     _currentUserId = null;
   }
+
   Future<void> checkConnectivity() async {
     try {
       final hasInternet = await InternetConnection().hasInternetAccess;
@@ -64,7 +65,7 @@ mixin ConnectivityMixin<T extends StatefulWidget> on State<T> {
       }
     }
   }
- 
+
   Future<void> checkConnectivityWithRetry({int retryCount = 0}) async {
     if (!mounted || retryCount > 3) return;
 
@@ -111,7 +112,7 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
   TransportMode selectedMode = TransportMode.walking;
   StreamSubscription<Position>? positionStream;
   Timer? navigationTimer;
-  
+
   // GPS temps réel
   DateTime? _lastRouteUpdate;
   int _deviationCount = 0;
@@ -150,16 +151,14 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
         debugPrint('❌ GPS Error: $error');
       },
     );
-    
+
     debugPrint('📍 GPS tracking started - High accuracy mode');
   }
 
   /// Appelé à chaque mise à jour de position GPS
   void _onPositionUpdate(Position position) {
     if (!isNavigating || selectedShop == null) return;
-    
 
-    
     // 1. Vérifier si arrivé à destination
     final distanceToDestination = Geolocator.distanceBetween(
       position.latitude,
@@ -167,20 +166,21 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
       selectedShop!.latitude,
       selectedShop!.longitude,
     );
-    
+
     if (distanceToDestination < 30) {
       _onArrived();
       return;
     }
-    
+
     // 2. Vérifier si déviation de la route
     if (polylinePoints.isNotEmpty) {
       final deviationDistance = _calculateDeviationFromRoute(position);
-      
+
       if (deviationDistance > _deviationThreshold) {
         _deviationCount++;
-        debugPrint('⚠️ Déviation détectée: ${deviationDistance.toStringAsFixed(0)}m (count: $_deviationCount)');
-        
+        debugPrint(
+            '⚠️ Déviation détectée: ${deviationDistance.toStringAsFixed(0)}m (count: $_deviationCount)');
+
         // Recalculer la route si déviation persistante
         if (_deviationCount >= 3 && _canUpdateRoute()) {
           _recalculateRoute(position);
@@ -189,7 +189,7 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
         _deviationCount = 0; // Reset si retour sur la route
       }
     }
-    
+
     // 3. Mettre à jour l'affichage
     if (mounted) {
       setState(() {});
@@ -199,9 +199,9 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
   /// Calcule la distance minimale à la route
   double _calculateDeviationFromRoute(Position position) {
     if (polylinePoints.isEmpty) return 0;
-    
+
     double minDistance = double.infinity;
-    
+
     for (int i = 0; i < polylinePoints.length - 1; i++) {
       final distance = _distanceToSegment(
         LatLng(position.latitude, position.longitude),
@@ -212,7 +212,7 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
         minDistance = distance;
       }
     }
-    
+
     return minDistance;
   }
 
@@ -220,41 +220,47 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
   double _distanceToSegment(LatLng point, LatLng start, LatLng end) {
     final dx = end.longitude - start.longitude;
     final dy = end.latitude - start.latitude;
-    
+
     if (dx == 0 && dy == 0) {
       return Geolocator.distanceBetween(
-        point.latitude, point.longitude,
-        start.latitude, start.longitude,
+        point.latitude,
+        point.longitude,
+        start.latitude,
+        start.longitude,
       );
     }
-    
-    var t = ((point.longitude - start.longitude) * dx + 
-             (point.latitude - start.latitude) * dy) / (dx * dx + dy * dy);
+
+    var t = ((point.longitude - start.longitude) * dx +
+            (point.latitude - start.latitude) * dy) /
+        (dx * dx + dy * dy);
     t = t.clamp(0.0, 1.0);
-    
+
     final nearestLat = start.latitude + t * dy;
     final nearestLng = start.longitude + t * dx;
-    
+
     return Geolocator.distanceBetween(
-      point.latitude, point.longitude,
-      nearestLat, nearestLng,
+      point.latitude,
+      point.longitude,
+      nearestLat,
+      nearestLng,
     );
   }
 
   /// Vérifie si on peut recalculer la route (évite spam)
   bool _canUpdateRoute() {
     if (_lastRouteUpdate == null) return true;
-    return DateTime.now().difference(_lastRouteUpdate!) > _minRouteUpdateInterval;
+    return DateTime.now().difference(_lastRouteUpdate!) >
+        _minRouteUpdateInterval;
   }
 
   /// Recalcule la route depuis la position actuelle
   Future<void> _recalculateRoute(Position position) async {
     if (selectedShop == null) return;
-    
+
     debugPrint('🔄 Recalcul de la route...');
     _lastRouteUpdate = DateTime.now();
     _deviationCount = 0;
-    
+
     try {
       final service = OSRMRoutingService();
       final routeData = await service.getRouteInfo(
@@ -319,6 +325,11 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
       if (point.longitude > maxLng) maxLng = point.longitude;
     }
 
+    if (minLat == maxLat && minLng == maxLng) {
+      mapController.move(points.first, 17);
+      return;
+    }
+
     final bounds = LatLngBounds(LatLng(minLat, minLng), LatLng(maxLat, maxLng));
 
     mapController.fitCamera(
@@ -351,6 +362,10 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
       onError('Position actuelle non disponible');
       return;
     }
+    if (shop.latitude == 0.0 && shop.longitude == 0.0) {
+      onError('Localisation du magasin non disponible');
+      return;
+    }
 
     try {
       final service = OSRMRoutingService();
@@ -360,8 +375,8 @@ mixin NavigationMixin<T extends StatefulWidget> on State<T> {
         selectedMode,
       );
 
-      if (routeData != null && routeData['polyline'] != null) {
-        final points = (routeData['polyline'] as List).cast<LatLng>();
+      final points = (routeData?['polyline'] as List?)?.cast<LatLng>();
+      if (routeData != null && points != null && points.isNotEmpty) {
         _lastRouteUpdate = DateTime.now();
         onRouteReady(points, routeData);
       } else {
@@ -476,8 +491,7 @@ mixin ErrorHandlerMixin<T extends StatefulWidget> on State<T> {
 
     final isTimeout =
         error is TimeoutException || error.toString().contains('Timeout');
-    final isNetworkError =
-        error.toString().contains('SocketException') ||
+    final isNetworkError = error.toString().contains('SocketException') ||
         error.toString().contains('Connection');
 
     if (isTimeout) {
@@ -491,10 +505,9 @@ mixin ErrorHandlerMixin<T extends StatefulWidget> on State<T> {
     } else if (isNetworkError) {
       showErrorSnackbar('Problème de connexion réseau', Colors.red.shade700);
     } else {
-      final errorMsg =
-          error.toString().length > 60
-              ? '${error.toString().substring(0, 60)}...'
-              : error.toString();
+      final errorMsg = error.toString().length > 60
+          ? '${error.toString().substring(0, 60)}...'
+          : error.toString();
       showErrorSnackbar('Erreur: $errorMsg', Colors.red.shade700);
     }
   }
